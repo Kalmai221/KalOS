@@ -11,7 +11,7 @@ injects `overlay/` + package lists into the stock archiso `releng` profile and b
 - Live user `liveuser` is created at boot via sysusers/tmpfiles; SDDM autologins into Plasma.
 - Symlinks (display-manager, NetworkManager) are created in build.sh, not stored in git (Windows).
 
-Status: builds locally and boots to Plasma in VirtualBox (2026-12-03). The GitHub workflow has never run.
+Status: builds locally and boots to Plasma in VirtualBox (2026-12-03). First pushed to GitHub 2026-12-03; the workflow result is not yet checked.
 Dev machine is Windows. Local loop: `scripts/build-local.ps1` (Arch in WSL) -> `scripts/vm-create.ps1`
 (VM "KalOS", 3D off: it froze with it on) -> `scripts/vm-sync.ps1 [-RestartDesktop]` after edits.
 Own apps live in `overlay/airootfs/usr/lib/kalos/` (PySide6 + QML), e.g. KalOS Files; run via .desktop with `python`.
@@ -42,3 +42,6 @@ Package lists are not on the image; `kalos-pkglists.service` (wanted by sddm) fe
 Package sorting: `packages/stats.py` uses pkgstats install counts (no download counts exist); default sort is Most installed.
 Package app: progress, error wording and space checks in `packages/progress.py`; size units and saved settings in `packages/units.py` (both Qt-free).
 Live system writable space: `cow_spacesize=50%` (grub.cfg entries; build.sh adds it to the BIOS menu).
+Volume/brightness popup: `usr/lib/kalos/qml/org/kde/plasma/workspace/osd/`, put ahead of Plasma's by `plasma-plasmashell.service.d/kalos-osd.conf`.
+Theme frames: draw corner borders as filled 1px rings, never SVG strokes (strokes leave tinted corner patches).
+Git: `origin` is github.com/Kalmai221/KalOS, branch `main`; pushing non-.md changes starts the ISO build.
