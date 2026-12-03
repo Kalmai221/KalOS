@@ -1,0 +1,5 @@
+# Everything here ends up on Linux: keep LF line endings on any machine.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary

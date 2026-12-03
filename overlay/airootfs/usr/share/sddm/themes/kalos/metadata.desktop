@@ -1,0 +1,8 @@
+[SddmGreeterTheme]
+Name=KalOS
+Description=KalOS login screen
+Type=sddm-theme
+Theme-Id=kalos
+MainScript=Main.qml
+QtVersion=6
+ConfigFile=theme.conf

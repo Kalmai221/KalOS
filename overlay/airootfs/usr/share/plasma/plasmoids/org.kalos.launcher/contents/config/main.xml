@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Changed from KalOS Settings (Launcher) or by right-clicking an app in the launcher. -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="pinned" type="StringList"><default>org.kalos.files.desktop,firefox.desktop,org.kalos.settings.desktop,org.kalos.packages.desktop,org.kde.konsole.desktop,org.kde.kate.desktop</default></entry>
+    <entry name="size" type="Int"><default>1</default></entry>
+    <entry name="allView" type="String"><default>list</default></entry>
+    <entry name="showFrequent" type="Bool"><default>true</default></entry>
+    <entry name="showPower" type="Bool"><default>true</default></entry>
+    <entry name="used" type="String"><default>{}</default></entry>
+  </group>
+</kcfg>

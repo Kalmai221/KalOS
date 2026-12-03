@@ -1,0 +1,12 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.kalos.clock",
+    "Name": "KalOS Clock",
+    "Description": "Date and time with a calendar",
+    "Icon": "preferences-system-time",
+    "Category": "Date and Time",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

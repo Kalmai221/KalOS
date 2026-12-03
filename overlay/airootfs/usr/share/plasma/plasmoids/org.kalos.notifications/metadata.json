@@ -1,0 +1,12 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.kalos.notifications",
+    "Name": "KalOS Notifications",
+    "Description": "Bell with your recent notifications and Do Not Disturb",
+    "Icon": "preferences-desktop-notification-bell",
+    "Category": "System Information",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

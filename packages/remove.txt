@@ -1,0 +1,35 @@
+# Taken out of the stock archiso "releng" list: tools a desktop does not need.
+# One package per line. build.sh drops these before downloading anything.
+# Get one back on a running system with: sudo pacman -Sy <name>
+
+# disk rescue and cloning
+clonezilla
+partclone
+partimage
+fsarchiver
+gpart
+ddrescue
+testdisk
+
+# server and text-mode tools (nano stays)
+vim
+tmux
+screen
+nmap
+tcpdump
+irssi
+lynx
+mc
+lftp
+
+# not needed on a desktop (KalOS has its own installer)
+cloud-init
+archinstall
+
+# dial-up and old VPN tools
+wvdial
+pptpclient
+xl2tpd
+vpnc
+openconnect
+openvpn

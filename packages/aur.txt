@@ -1,0 +1,12 @@
+# AUR packages, built in CI and shipped in the ISO's local repo.
+# Format:  pkgname [commit]
+#   - pkgname must match the AUR package name (and the name pacman installs).
+#   - optional commit pins the PKGBUILD to a specific AUR git commit,
+#     so it can't change under you. Order matters: list dependencies first.
+#
+# Examples (uncomment to use):
+# yay-bin
+# some-theme-git  3f2a1c9
+
+# yay: the AUR helper. The installers use it, and it stays on the system.
+yay-bin a2812a593d4017a657bbedf98761db78072b5e4c

@@ -1,0 +1,5 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {"Id": "org.kalos.start", "Name": "KalOS Search and Overview", "Description": "Search, see all windows, switch desktop", "Icon": "kalos", "Version": "1.0"},
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

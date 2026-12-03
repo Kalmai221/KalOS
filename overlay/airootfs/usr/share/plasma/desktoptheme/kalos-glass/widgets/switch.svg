@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100">
+<path id="inactive-left" transform="translate(0 0)" d="M11 0V22A11 11 0 0 1 11 0Z" fill="#fff" fill-opacity="0.18"/>
+<rect id="inactive-center" x="11" y="0" width="18" height="22" fill="#fff" fill-opacity="0.18"/>
+<path id="inactive-right" transform="translate(29 0)" d="M0 0A11 11 0 0 1 0 22Z" fill="#fff" fill-opacity="0.18"/>
+<path id="active-left" transform="translate(50 0)" d="M11 0V22A11 11 0 0 1 11 0Z" fill="#7c6cff" fill-opacity="1"/>
+<rect id="active-center" x="61" y="0" width="18" height="22" fill="#7c6cff" fill-opacity="1"/>
+<path id="active-right" transform="translate(79 0)" d="M0 0A11 11 0 0 1 0 22Z" fill="#7c6cff" fill-opacity="1"/>
+<rect id="hint-bar-size" x="300" y="80" width="40" height="22" fill="none"/>
+<rect id="hint-stretch-borders" x="350" y="80" width="1" height="1" fill="none"/>
+<g id="handle" transform="translate(100 0)"><rect width="22" height="22" fill="none"/><circle cx="11.0" cy="11.0" r="8" fill="#fff" fill-opacity="1"/></g>
+<g id="handle-hover" transform="translate(125 0)"><rect width="22" height="22" fill="none"/><circle cx="11.0" cy="11.0" r="9" fill="#fff" fill-opacity="0.35"/></g>
+<g id="handle-focus" transform="translate(150 0)"><rect width="22" height="22" fill="none"/><circle cx="11.0" cy="11.0" r="10" fill="#7c6cff" fill-opacity="0.5"/></g>
+<g id="handle-pressed" transform="translate(175 0)"><rect width="22" height="22" fill="none"/><circle cx="11.0" cy="11.0" r="9" fill="#fff" fill-opacity="0.5"/></g>
+<g id="handle-shadow" transform="translate(200 0)"><rect width="22" height="22" fill="none"/><circle cx="11.0" cy="11.0" r="9" fill="#000" fill-opacity="0.25"/></g>
+</svg>

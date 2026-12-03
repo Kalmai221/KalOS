@@ -1,0 +1,5 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {"Id": "org.kalos.desktop", "Name": "KalOS Show Desktop", "Description": "The thin strip in the corner of the taskbar", "Icon": "kalos", "Version": "1.0"},
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Show the KalOS password window. If it cannot run, use the KDE one so admin prompts keep working.
+python /usr/lib/kalos/auth/agent.py && exit 0
+echo "KalOS password window failed, using the KDE agent" >&2
+exec /usr/lib/polkit-kde-authentication-agent-1

@@ -1,0 +1,12 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.kalos.controlcenter",
+    "Name": "KalOS Control Center",
+    "Description": "Quick sound, screen and network controls",
+    "Icon": "configure",
+    "Category": "System Information",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,0 +1,9 @@
+[Unit]
+Description=Forget removed apps
+After=plasma-plasmashell.service
+
+[Service]
+Type=oneshot
+# let a package change finish first, so a reinstall is not taken for a removal
+ExecStartPre=/usr/bin/sleep 8
+ExecStart=/usr/bin/python /usr/lib/kalos/cleanup/prune.py

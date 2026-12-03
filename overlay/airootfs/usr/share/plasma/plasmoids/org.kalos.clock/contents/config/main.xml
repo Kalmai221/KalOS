@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Changed from KalOS Settings (Date & Time). -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="use24hFormat" type="Int"><default>1</default></entry>
+    <entry name="showSeconds" type="Bool"><default>false</default></entry>
+    <entry name="showDate" type="Bool"><default>true</default></entry>
+    <entry name="dateFirst" type="Bool"><default>true</default></entry>
+    <entry name="dateFormat" type="String"><default>dddd d MMMM</default></entry>
+    <entry name="textSize" type="Int"><default>11</default></entry>
+    <entry name="weekNumbers" type="Bool"><default>false</default></entry>
+  </group>
+</kcfg>

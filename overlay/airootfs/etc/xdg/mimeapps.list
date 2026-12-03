@@ -1,0 +1,3 @@
+# KalOS Files is the file manager.
+[Default Applications]
+inode/directory=org.kalos.files.desktop

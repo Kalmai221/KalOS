@@ -1,0 +1,13 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.kalos.launcher",
+    "Name": "KalOS Launcher",
+    "Description": "Find and open apps",
+    "Icon": "kalos",
+    "Category": "Application Launchers",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]
+}

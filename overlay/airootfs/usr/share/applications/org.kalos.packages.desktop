@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=KalOS Packages
+Comment=Install and remove apps from Arch, the AUR and Flathub
+Exec=python /usr/lib/kalos/packages/main.py
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;
+Keywords=store;install;software;pacman;yay;aur;flatpak;flathub;

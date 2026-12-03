@@ -1,0 +1,8 @@
+{
+  "KPlugin": {
+    "Id": "kalos-glass",
+    "Name": "KalOS Glass",
+    "Version": "1.5"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

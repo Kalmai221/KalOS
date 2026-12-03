@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=KalOS Settings
+Icon=preferences-system
+Exec=/usr/local/bin/systemsettings kcm_kded
+NoDisplay=true

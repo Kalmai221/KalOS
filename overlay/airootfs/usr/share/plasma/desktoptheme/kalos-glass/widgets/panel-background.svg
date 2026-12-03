@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="80">
+  <style type="text/css" id="current-color-scheme">.ColorScheme-Background { color:#202326; }</style>
+  <g id="topleft" transform="translate(0 0)"><path d="M16 0 V16 H0 A16 16 0 0 1 16 0 Z" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.45"/><path d="M0 16 A16 16 0 0 1 16 0 V1 A15 15 0 0 0 1 16 Z" fill="#fff" fill-opacity="0.18"/></g>
+  <g id="topright" transform="translate(0 0)"><path d="M56 0 A16 16 0 0 1 72 16 H56 Z" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.45"/><path d="M56 0 A16 16 0 0 1 72 16 H71 A15 15 0 0 0 56 1 Z" fill="#fff" fill-opacity="0.18"/></g>
+  <g id="bottomright" transform="translate(0 0)"><path d="M72 56 A16 16 0 0 1 56 72 V56 Z" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.45"/><path d="M72 56 A16 16 0 0 1 56 72 V71 A15 15 0 0 0 71 56 Z" fill="#fff" fill-opacity="0.18"/></g>
+  <g id="bottomleft" transform="translate(0 0)"><path d="M16 72 A16 16 0 0 1 0 56 H16 Z" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.45"/><path d="M16 72 A16 16 0 0 1 0 56 H1 A15 15 0 0 0 16 71 Z" fill="#fff" fill-opacity="0.18"/></g>
+  <g id="top" transform="translate(0 0)"><rect x="16" y="0" width="40" height="16" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.45"/><rect x="16" y="0" width="40" height="1" fill="#fff" fill-opacity="0.18"/></g>
+  <g id="bottom" transform="translate(0 0)"><rect x="16" y="56" width="40" height="16" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.45"/><rect x="16" y="71" width="40" height="1" fill="#fff" fill-opacity="0.18"/></g>
+  <g id="left" transform="translate(0 0)"><rect x="0" y="16" width="16" height="40" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.45"/><rect x="0" y="16" width="1" height="40" fill="#fff" fill-opacity="0.18"/></g>
+  <g id="right" transform="translate(0 0)"><rect x="56" y="16" width="16" height="40" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.45"/><rect x="71" y="16" width="1" height="40" fill="#fff" fill-opacity="0.18"/></g>
+  <g id="center" transform="translate(0 0)"><rect x="16" y="16" width="40" height="40" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.45"/></g>
+  <g id="mask-topleft" transform="translate(100 0)"><path d="M16 0 V16 H0 A16 16 0 0 1 16 0 Z" fill="#000"/></g>
+  <g id="mask-topright" transform="translate(100 0)"><path d="M56 0 A16 16 0 0 1 72 16 H56 Z" fill="#000"/></g>
+  <g id="mask-bottomright" transform="translate(100 0)"><path d="M72 56 A16 16 0 0 1 56 72 V56 Z" fill="#000"/></g>
+  <g id="mask-bottomleft" transform="translate(100 0)"><path d="M16 72 A16 16 0 0 1 0 56 H16 Z" fill="#000"/></g>
+  <g id="mask-top" transform="translate(100 0)"><rect x="16" y="0" width="40" height="16" fill="#000"/></g>
+  <g id="mask-bottom" transform="translate(100 0)"><rect x="16" y="56" width="40" height="16" fill="#000"/></g>
+  <g id="mask-left" transform="translate(100 0)"><rect x="0" y="16" width="16" height="40" fill="#000"/></g>
+  <g id="mask-right" transform="translate(100 0)"><rect x="56" y="16" width="16" height="40" fill="#000"/></g>
+  <g id="mask-center" transform="translate(100 0)"><rect x="16" y="16" width="40" height="40" fill="#000"/></g>
+  <rect id="hint-top-margin" x="200" y="0" width="4" height="4" fill="none"/>
+  <rect id="hint-bottom-margin" x="210" y="0" width="4" height="4" fill="none"/>
+  <rect id="hint-left-margin" x="220" y="0" width="4" height="4" fill="none"/>
+  <rect id="hint-right-margin" x="230" y="0" width="4" height="4" fill="none"/>
+</svg>

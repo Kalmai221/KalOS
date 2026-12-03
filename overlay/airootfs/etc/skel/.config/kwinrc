@@ -1,0 +1,15 @@
+[Plugins]
+blurEnabled=true
+contrastEnabled=true
+
+[Effect-blur]
+BlurStrength=10
+NoiseStrength=2
+
+[org.kde.kdecoration2]
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__KalOS
+ButtonsOnLeft=M
+ButtonsOnRight=IAX
+BorderSize=None
+BorderSizeAuto=false

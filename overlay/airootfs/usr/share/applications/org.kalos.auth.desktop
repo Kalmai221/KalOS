@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=KalOS Security
+Icon=dialog-password
+Exec=/bin/false
+NoDisplay=true

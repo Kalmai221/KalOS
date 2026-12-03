@@ -1,0 +1,3 @@
+#!/bin/sh
+# KalOS Settings replaces KDE System Settings.
+exec /usr/bin/python /usr/lib/kalos/settings/open.py "$@"

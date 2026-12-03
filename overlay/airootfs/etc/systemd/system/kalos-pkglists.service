@@ -1,0 +1,14 @@
+# The image has no package lists, so fetch them the first time there is internet.
+# The mirror is one fixed day, so this only ever fetches that day's lists (no partial upgrades).
+[Unit]
+Description=Fetch the package lists on first run
+ConditionPathExists=!/var/lib/pacman/sync/extra.db
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/pacman -Sy --noconfirm
+Restart=on-failure
+RestartSec=60

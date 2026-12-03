@@ -1,0 +1,5 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {"Id": "org.kalos.power", "Name": "KalOS Power", "Description": "Lock, sign out, restart, shut down", "Icon": "kalos", "Version": "1.0"},
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,0 +1,59 @@
+# Official-repo packages added on top of the stock Arch ISO. One per line.
+# Everything comes from the pinned snapshot (see snapshot.date).
+
+# Desktop
+plasma-desktop
+plasma-nm
+plasma-pa
+kscreen
+powerdevil
+bluedevil
+sddm
+sddm-kcm
+breeze-gtk
+kde-gtk-config
+xdg-desktop-portal-kde
+xorg-server
+
+# Apps
+konsole
+kate
+ark
+
+# System
+networkmanager
+sudo
+pipewire
+pipewire-pulse
+wireplumber
+noto-fonts
+
+# Look
+papirus-icon-theme
+inter-font
+kvantum
+aurorae
+
+# KalOS apps
+python
+pyside6
+qt6-declarative
+
+# Password popup for administrator actions
+polkit
+polkit-kde-agent
+python-gobject
+
+# Control Center
+plasma5support
+
+# notify-send, so scripts can post to the notification bell
+libnotify
+# printing and Bluetooth, used by KalOS Settings
+bluez-utils
+cups
+cups-filters
+# yay (the AUR helper). Its build tools, base-devel, are downloaded the first time an AUR app is installed.
+git
+# Flathub apps in KalOS Packages
+flatpak

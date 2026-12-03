@@ -1,0 +1,6 @@
+[Desktop Entry]
+# Kept out of the menu (needed by other software, so not removed).
+Type=Application
+Name=org.kde.kmenuedit
+Hidden=true
+NoDisplay=true

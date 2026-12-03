@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=KalOS Files
+Exec=python /usr/lib/kalos/files/main.py
+Icon=system-file-manager
+X-KDE-Shortcuts=Meta+E

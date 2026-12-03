@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install KalOS
+Comment=Install KalOS to a disk in this computer
+Exec=python /usr/lib/kalos/install/gui.py
+Icon=kalos
+Terminal=false
+Categories=System;
+Keywords=installer;setup;

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to KalOS
+Comment=Try KalOS or install it
+Exec=python /usr/lib/kalos/install/gui.py
+Icon=kalos
+Terminal=false
+X-KDE-autostart-phase=2

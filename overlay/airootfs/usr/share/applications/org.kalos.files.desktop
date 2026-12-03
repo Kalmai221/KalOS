@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=KalOS Files
+Comment=Browse your files
+Exec=python /usr/lib/kalos/files/main.py %u
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileManager;
+MimeType=inode/directory;

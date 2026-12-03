@@ -1,0 +1,21 @@
+# Your UI defaults live here. Anything under overlay/airootfs/etc/skel/
+# is copied into the live user's home and into new users' homes.
+# Tip: configure Plasma the way you like on a test machine, then copy the
+# resulting files from ~/.config into this folder.
+[General]
+ColorScheme=BreezeDark
+AccentColor=124,108,255
+font=Inter,10,-1,5,50,0,0,0,0,0
+menuFont=Inter,10,-1,5,50,0,0,0,0,0
+toolBarFont=Inter,10,-1,5,50,0,0,0,0,0
+smallestReadableFont=Inter,8,-1,5,50,0,0,0,0,0
+
+[Icons]
+Theme=Papirus-Dark
+
+[KDE]
+widgetStyle=kvantum
+LookAndFeelPackage=org.kde.breezedark.desktop
+
+[WM]
+activeFont=Inter,10,-1,5,63,0,0,0,0,0

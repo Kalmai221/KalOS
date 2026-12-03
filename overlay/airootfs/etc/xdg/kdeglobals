@@ -1,0 +1,6 @@
+# No "Switch User": the live system has one account, and SDDM cannot return to the desktop it
+# signed into automatically (it would start a second one that stays black).
+# Remove this if you add more accounts.
+[KDE Action Restrictions][$i]
+action/switch_user=false
+action/start_new_session=false

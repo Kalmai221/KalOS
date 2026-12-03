@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100">
+<g id="groove-topleft" transform="translate(0 0)"><path d="M4 0V4H0A4 4 0 0 1 4 0Z" fill="#fff" fill-opacity="0.12"/></g>
+<g id="groove-topright" transform="translate(0 0)"><path d="M8 0A4 4 0 0 1 12 4H8Z" fill="#fff" fill-opacity="0.12"/></g>
+<g id="groove-bottomright" transform="translate(0 0)"><path d="M12 8A4 4 0 0 1 8 12V8Z" fill="#fff" fill-opacity="0.12"/></g>
+<g id="groove-bottomleft" transform="translate(0 0)"><path d="M4 12A4 4 0 0 1 0 8H4Z" fill="#fff" fill-opacity="0.12"/></g>
+<g id="groove-top" transform="translate(0 0)"><rect x="4" y="0" width="4" height="4" fill="#fff" fill-opacity="0.12"/></g>
+<g id="groove-bottom" transform="translate(0 0)"><rect x="4" y="8" width="4" height="4" fill="#fff" fill-opacity="0.12"/></g>
+<g id="groove-left" transform="translate(0 0)"><rect x="0" y="4" width="4" height="4" fill="#fff" fill-opacity="0.12"/></g>
+<g id="groove-right" transform="translate(0 0)"><rect x="8" y="4" width="4" height="4" fill="#fff" fill-opacity="0.12"/></g>
+<g id="groove-center" transform="translate(0 0)"><rect x="4" y="4" width="4" height="4" fill="#fff" fill-opacity="0.12"/></g>
+<g id="groove-highlight-topleft" transform="translate(40 0)"><path d="M4 0V4H0A4 4 0 0 1 4 0Z" fill="#7c6cff" fill-opacity="1"/></g>
+<g id="groove-highlight-topright" transform="translate(40 0)"><path d="M8 0A4 4 0 0 1 12 4H8Z" fill="#7c6cff" fill-opacity="1"/></g>
+<g id="groove-highlight-bottomright" transform="translate(40 0)"><path d="M12 8A4 4 0 0 1 8 12V8Z" fill="#7c6cff" fill-opacity="1"/></g>
+<g id="groove-highlight-bottomleft" transform="translate(40 0)"><path d="M4 12A4 4 0 0 1 0 8H4Z" fill="#7c6cff" fill-opacity="1"/></g>
+<g id="groove-highlight-top" transform="translate(40 0)"><rect x="4" y="0" width="4" height="4" fill="#7c6cff" fill-opacity="1"/></g>
+<g id="groove-highlight-bottom" transform="translate(40 0)"><rect x="4" y="8" width="4" height="4" fill="#7c6cff" fill-opacity="1"/></g>
+<g id="groove-highlight-left" transform="translate(40 0)"><rect x="0" y="4" width="4" height="4" fill="#7c6cff" fill-opacity="1"/></g>
+<g id="groove-highlight-right" transform="translate(40 0)"><rect x="8" y="4" width="4" height="4" fill="#7c6cff" fill-opacity="1"/></g>
+<g id="groove-highlight-center" transform="translate(40 0)"><rect x="4" y="4" width="4" height="4" fill="#7c6cff" fill-opacity="1"/></g>
+<rect id="hint-handle-size" x="300" y="80" width="20" height="20" fill="none"/>
+<g id="horizontal-slider-handle" transform="translate(100 0)"><rect width="20" height="20" fill="none"/><circle cx="10.0" cy="10.0" r="9" fill="#fff" fill-opacity="1"/></g>
+<g id="horizontal-slider-shadow" transform="translate(125 0)"><rect width="20" height="20" fill="none"/><circle cx="10.0" cy="10.0" r="10" fill="#000" fill-opacity="0.25"/></g>
+<g id="horizontal-slider-hover" transform="translate(150 0)"><rect width="20" height="20" fill="none"/><circle cx="10.0" cy="10.0" r="10" fill="#7c6cff" fill-opacity="0.55"/></g>
+<g id="horizontal-slider-focus" transform="translate(175 0)"><rect width="20" height="20" fill="none"/><circle cx="10.0" cy="10.0" r="10" fill="#7c6cff" fill-opacity="0.55"/></g>
+<g id="vertical-slider-handle" transform="translate(200 0)"><rect width="20" height="20" fill="none"/><circle cx="10.0" cy="10.0" r="9" fill="#fff" fill-opacity="1"/></g>
+<g id="vertical-slider-shadow" transform="translate(225 0)"><rect width="20" height="20" fill="none"/><circle cx="10.0" cy="10.0" r="10" fill="#000" fill-opacity="0.25"/></g>
+<g id="vertical-slider-hover" transform="translate(250 0)"><rect width="20" height="20" fill="none"/><circle cx="10.0" cy="10.0" r="10" fill="#7c6cff" fill-opacity="0.55"/></g>
+<g id="vertical-slider-focus" transform="translate(275 0)"><rect width="20" height="20" fill="none"/><circle cx="10.0" cy="10.0" r="10" fill="#7c6cff" fill-opacity="0.55"/></g>
+</svg>

@@ -1,0 +1,18 @@
+#!/bin/sh
+# Runs as root before the login screen starts (sddm.service drop-in).
+# 1. The live user is created locked. Give it no password instead, so it can sign in again.
+# 2. Tell the login screen and the password window which accounts have no password.
+if [ "$(getent shadow liveuser | cut -d: -f2)" = '!*' ]; then
+    passwd -d liveuser
+fi
+users=$(awk -F: '$2 == "" && $1 != "root" { printf "%s ", $1 }' /etc/shadow)
+mkdir -p /run/kalos
+printf '%s\n' "$users" > /run/kalos/nopassword
+printf '[General]\nPasswordless=%s\n' "${users% }" > /usr/share/sddm/themes/kalos/theme.conf.user
+chmod 644 /run/kalos/nopassword /usr/share/sddm/themes/kalos/theme.conf.user
+# 3. VirtualBox guests do not wake up properly, so do not offer sleep there.
+if [ "$(systemd-detect-virt)" = oracle ]; then
+    mkdir -p /run/systemd/sleep.conf.d
+    printf '[Sleep]\nAllowSuspend=no\nAllowHibernation=no\nAllowHybridSleep=no\nAllowSuspendThenHibernate=no\n' \
+        > /run/systemd/sleep.conf.d/kalos-vm.conf
+fi
