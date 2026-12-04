@@ -12,6 +12,7 @@ import units
 LOCK = Path("/var/lib/pacman/db.lck")
 SPARE = 300 * 1000 ** 2        # always leave this much free
 AUR_NEEDS = 2 * 1000 ** 3      # building needs room that cannot be known beforehand
+SYSTEM_NEEDS = 3 * 1000 ** 3   # a whole-system update downloads and unpacks a lot
 
 # (percent, stage, text that shows it has been reached)
 MARKS = (
@@ -127,14 +128,14 @@ def needed_for(source, name, output):
 
 def blocker(action, source, name, output, unit="MB"):
     """(title, text) if the change should not even be started, otherwise None."""
-    if source in ("arch", "aur") and LOCK.exists():
+    if source in ("arch", "aur", "kalos") and LOCK.exists():
         return ("Another install is running",
                 "Wait for it to finish. If nothing else is installing, restart the computer and try again.")
     if action not in ("install", "update"):
         return None
     folder = Path.home() if source in ("flathub", "aur") else Path("/")
     free = shutil.disk_usage(folder).free
-    needed = needed_for(source, name, output)
+    needed = SYSTEM_NEEDS if source == "kalos" else needed_for(source, name, output)
     if (needed and free < needed + SPARE) or free < SPARE:
         about = "Building it needs at least" if source == "aur" else "It needs about"
         return ("Not enough storage", f"{about} {units.text(needed + SPARE, unit)}, and {units.text(free, unit)} "

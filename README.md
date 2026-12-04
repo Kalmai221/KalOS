@@ -10,7 +10,18 @@ You edit files here; CI injects them into the stock Arch ISO profile and builds 
 | `snapshot.date` | The Arch snapshot (YYYY/MM/DD) everything is pinned to |
 | `config.env` | Name and branding |
 
-## Updating (your "update handler")
+## Offering an update to installed systems
+1. Raise `VERSION` in `config.env` and describe the changes in `RELEASE_NOTES.md`.
+   If installed systems need more than new files (a service enabled, a setting changed), add
+   `migrations/<version>.sh` (or `<version>.before.sh`, run before the upgrade): see `migrations/README.md`.
+2. Commit and push to `main`. Changing `VERSION` is what publishes: other pushes offer nothing.
+3. The "Publish update" workflow makes a GitHub release. Installed PCs are told within a day and
+   update from Settings > Software Update.
+
+The update packages are not signed: whoever can publish releases of the repository can run code as
+root on installed systems, so protect the GitHub account (two-factor sign-in).
+
+## Moving to newer Arch packages
 1. Change `snapshot.date` to a newer date (see https://archive.archlinux.org/repos/).
 2. Push. CI upgrades everything together and rebuilds all AUR packages against it.
 3. Check the ISO boots, then keep it. If it fails, revert the date.

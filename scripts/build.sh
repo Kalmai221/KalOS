@@ -34,7 +34,7 @@ Server = https://archive.archlinux.org/repos/$SNAP/\$repo/os/\$arch
 EOF
 gentle /etc/pacman.conf
 retry pacman -Syyuu --noconfirm
-retry pacman -S --noconfirm --needed archiso base-devel git sudo rsync grub librsvg inter-font
+retry pacman -S --noconfirm --needed archiso base-devel git sudo rsync grub librsvg inter-font python
 
 rm -rf "$WORK"
 mkdir -p "$WORK" "$OUT"
@@ -141,6 +141,9 @@ VERSION="$VERSION"
 VERSION_ID="$VERSION"
 BUILD_ID=snapshot-${SNAP//\//-}
 EOF
+
+# This build's version and package list, which the updater compares releases with
+python "$ROOT/scripts/release-info.py" "$ROOT" "$PROFILE/airootfs/usr/share/kalos"
 
 # Keep the installed/live system on the same pinned snapshot
 install -Dm644 /etc/pacman.d/mirrorlist "$PROFILE/airootfs/etc/pacman.d/mirrorlist"

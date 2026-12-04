@@ -11,7 +11,7 @@ injects `overlay/` + package lists into the stock archiso `releng` profile and b
 - Live user `liveuser` is created at boot via sysusers/tmpfiles; SDDM autologins into Plasma.
 - Symlinks (display-manager, NetworkManager) are created in build.sh, not stored in git (Windows).
 
-Status: builds locally and boots to Plasma in VirtualBox (2026-12-03). First pushed to GitHub 2026-12-03; the workflow result is not yet checked.
+Status: builds locally and boots to Plasma in VirtualBox (2026-12-03). The GitHub build succeeded on the first push (2026-12-03).
 Dev machine is Windows. Local loop: `scripts/build-local.ps1` (Arch in WSL) -> `scripts/vm-create.ps1`
 (VM "KalOS", 3D off: it froze with it on) -> `scripts/vm-sync.ps1 [-RestartDesktop]` after edits.
 Own apps live in `overlay/airootfs/usr/lib/kalos/` (PySide6 + QML), e.g. KalOS Files; run via .desktop with `python`.
@@ -44,4 +44,5 @@ Package app: progress, error wording and space checks in `packages/progress.py`;
 Live system writable space: `cow_spacesize=50%` (grub.cfg entries; build.sh adds it to the BIOS menu).
 Volume/brightness popup: `usr/lib/kalos/qml/org/kde/plasma/workspace/osd/`, put ahead of Plasma's by `plasma-plasmashell.service.d/kalos-osd.conf`.
 Theme frames: draw corner borders as filled 1px rings, never SVG strokes (strokes leave tinted corner patches).
+Updates: a push to main that changes VERSION in config.env (notes in RELEASE_NOTES.md) runs `release.yml` -> `scripts/make-update.sh`: a `kalos-system` package of the overlay (keep its exclude list in step with engine.clean()) + release.json. Installed systems: `usr/lib/kalos/update/` (apply.py moves the whole system to the release's snapshot; daily check; the screen is KalOS Settings > Software Update, `update/ui.py`. Not in KalOS Packages: the user does not want it there). One-off root steps for updating systems go in `migrations/<version>.sh` (after the upgrade) or `<version>.before.sh` (before it) (see its README): add one when a change needs more than new files (service symlinks made in build.sh do not reach updated systems).
 Git: `origin` is github.com/Kalmai221/KalOS, branch `main`; pushing non-.md changes starts the ISO build.

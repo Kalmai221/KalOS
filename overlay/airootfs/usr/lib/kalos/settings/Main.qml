@@ -78,6 +78,8 @@ ApplicationWindow {
          words: "disk space drive usb mount folder downloads"},
         {id: "login", name: "Login Screen", tint: "#6d28d9", about: "The screen you sign in on",
          words: "sddm login automatic sign in greeter"},
+        {id: "updates", name: "Software Update", tint: "#7c6cff", about: "New versions of KalOS",
+         words: "update upgrade new version release software"},
         {id: "about", name: "About", tint: "#475569", about: "This computer and KalOS",
          words: "version memory processor storage information"}
     ]
@@ -86,7 +88,7 @@ ApplicationWindow {
         {name: "Personalise", pages: ["appearance", "look", "fonts", "themes", "dock", "launcher", "login"]},
         {name: "Desktop", pages: ["windows", "behaviour", "effects", "workspace", "shortcuts", "notifications", "search"]},
         {name: "Hardware", pages: ["display", "sound", "keyboard", "mouse", "devices", "power", "storage"]},
-        {name: "System", pages: ["apps", "users", "clock", "region", "accessibility", "about"]}
+        {name: "System", pages: ["updates", "apps", "users", "clock", "region", "accessibility", "about"]}
     ]
     // Which categories are open. Starts with the one holding the current page.
     property var opened: ({})
@@ -98,6 +100,8 @@ ApplicationWindow {
     }
     function reveal(page) { if (!opened[categoryOf(page).name]) flip(categoryOf(page).name) }
     Component.onCompleted: reveal(sys.page)
+    // closing while an update runs could leave the system half updated
+    onClosing: close => { if (upd.busy) { close.accepted = false; sys.open("updates") } }
     Connections { target: sys; function onPageChanged() { win.reveal(sys.page) } }
 
     // The sidebar: headings, and under the open ones their pages. Searching shows every match.
@@ -118,7 +122,7 @@ ApplicationWindow {
     readonly property var current: pages.find(p => p.id === sys.page) || pages[0]
     readonly property var pageViews: ({appearance: appearancePage, dock: dockPage, display: displayPage,
         sound: soundPage, network: networkPage, clock: clockPage, power: powerPage, keyboard: keyboardPage,
-        about: aboutPage})
+        about: aboutPage, updates: updatesPage})
 
     // Things that can change elsewhere are re-read while their page is open.
     Timer {
@@ -882,6 +886,126 @@ ApplicationWindow {
             Facts { items: win.d.software || [] }
             Heading { text: "THIS COMPUTER" }
             Facts { items: win.d.hardware || [] }
+        }
+    }
+
+    Component {
+        id: updatesPage
+        ColumnLayout {
+            id: updates
+            spacing: 10
+            readonly property var release: upd.info.update || null
+            property bool details: false
+
+            Card {
+                ColumnLayout {
+                    Layout.margins: 14
+                    spacing: 12
+                    RowLayout {
+                        spacing: 16
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 3
+                            Label2 {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 18
+                                font.weight: Font.DemiBold
+                                text: upd.live ? "This is the live system"
+                                    : upd.busy ? "Updating KalOS"
+                                    : upd.done ? "KalOS is updated"
+                                    : upd.checking || !upd.info.checked ? "Checking for updates…"
+                                    : updates.release ? "KalOS " + updates.release.version + " is ready"
+                                    : upd.info.problem ? "Could not check for updates" : "KalOS is up to date"
+                            }
+                            Label2 {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                color: win.muted
+                                text: upd.live ? "Updates are for installed copies of KalOS. Install it to receive them."
+                                    : upd.busy ? "Keep the computer on and connected until this has finished."
+                                    : upd.done ? "Restart the computer to finish."
+                                    : upd.info.problem ? upd.info.problem
+                                    : "You have version " + upd.info.version + (upd.info.snapshot ? ", with packages of " + upd.info.snapshot : "") + "."
+                            }
+                        }
+                        Button2 {
+                            visible: !upd.live && !upd.busy && !upd.done && updates.release !== null
+                            primary: true
+                            text: upd.error.title ? "Try again" : "Update now"
+                            onClicked: upd.install()
+                        }
+                        Button2 {
+                            visible: !upd.live && !upd.busy && !upd.done && updates.release === null
+                            enabled: !upd.checking
+                            text: "Check again"
+                            onClicked: upd.check()
+                        }
+                    }
+                    ColumnLayout {
+                        visible: upd.busy
+                        Layout.fillWidth: true
+                        spacing: 6
+                        RowLayout {
+                            Label2 { text: upd.stage; color: win.muted; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Label2 { text: upd.percent + "%"; font.weight: Font.DemiBold }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 8
+                            radius: 4
+                            color: "#2effffff"
+                            Rectangle {
+                                height: parent.height
+                                radius: 4
+                                width: parent.width * upd.percent / 100
+                                color: win.accent
+                                Behavior on width { NumberAnimation { duration: 200 } }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Card {
+                visible: upd.error.title !== undefined
+                ColumnLayout {
+                    Layout.margins: 14
+                    spacing: 4
+                    Label2 { text: upd.error.title || ""; color: "#ff8a8e"; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    Label2 { text: upd.error.text || ""; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    Label2 { visible: text !== ""; text: upd.error.why || ""; color: win.muted; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                }
+            }
+
+            Heading { visible: updates.release !== null; text: "WHAT IS NEW" }
+            Card {
+                visible: updates.release !== null
+                Label2 {
+                    Layout.fillWidth: true
+                    Layout.margins: 14
+                    wrapMode: Text.Wrap
+                    text: updates.release ? updates.release.notes || "No notes were written for this version." : ""
+                }
+            }
+
+            Button2 {
+                visible: upd.log !== ""
+                text: updates.details ? "Hide details" : "Show details"
+                onClicked: updates.details = !updates.details
+            }
+            Card {
+                visible: updates.details && upd.log !== ""
+                Label2 {
+                    Layout.fillWidth: true
+                    Layout.margins: 12
+                    wrapMode: Text.WrapAnywhere
+                    font.family: "monospace"
+                    font.pixelSize: 10
+                    color: win.muted
+                    text: upd.log.slice(-4000)
+                }
+            }
         }
     }
 

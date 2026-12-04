@@ -1,0 +1,3 @@
+- Software Update page in Settings.
+- New volume and brightness popup.
+- Cleaner corners on popups and tooltips.

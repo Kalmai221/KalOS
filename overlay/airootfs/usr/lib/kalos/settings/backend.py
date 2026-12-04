@@ -376,7 +376,8 @@ def set_value(key, value):
 
 
 READERS = {"appearance": read_appearance, "dock": read_dock, "display": read_display, "sound": read_sound,
-           "network": read_network, "clock": read_clock, "power": read_power, "keyboard": read_keyboard, "about": read_about}
+           "network": read_network, "clock": read_clock, "power": read_power, "keyboard": read_keyboard, "about": read_about,
+           "updates": dict}  # drawn from update/ui.py
 
 
 def add_sections(page, sections):

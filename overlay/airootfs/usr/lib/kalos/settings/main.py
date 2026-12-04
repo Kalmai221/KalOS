@@ -8,12 +8,15 @@ import threading
 import time
 from pathlib import Path
 
+sys.path.append(str(Path(__file__).resolve().parent.parent / "update"))
+
 from PySide6.QtCore import Property, QObject, QProcess, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 
 import backend
+import ui as update_ui
 
 APP_VERSION = "0.1.0"
 KEEP_SECONDS = 15  # a screen change is undone unless it is confirmed
@@ -144,10 +147,15 @@ def main():
     settings = Settings(sys.argv[1] if len(sys.argv) > 1 else "appearance")
     app.aboutToQuit.connect(settings.revertScreen)  # never leave an unconfirmed screen change
     engine = QQmlApplicationEngine()
+    updater = update_ui.Updater()
+    settings.pageChanged.connect(lambda: updater.check() if settings.page == "updates" else None)
     engine.rootContext().setContextProperty("sys", settings)
+    engine.rootContext().setContextProperty("upd", updater)
     engine.load(QUrl.fromLocalFile(os.fspath(Path(__file__).with_name("Main.qml"))))
     if not engine.rootObjects():
         return 1
+    if settings.page == "updates":
+        updater.check()
     code = app.exec()
     del engine
     return code

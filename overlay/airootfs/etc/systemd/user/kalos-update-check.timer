@@ -1,0 +1,6 @@
+[Unit]
+Description=Look for a KalOS update daily
+
+[Timer]
+OnStartupSec=3min
+OnUnitActiveSec=1d

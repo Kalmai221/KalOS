@@ -1,0 +1,6 @@
+[Unit]
+Description=Look for a KalOS update
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python /usr/lib/kalos/update/notify.py
