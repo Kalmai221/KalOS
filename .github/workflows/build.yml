@@ -24,12 +24,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Arch packages already downloaded. The snapshot pins them, so they only change with
+      # snapshot.date or the package lists. Saved by the live ISO's job, which needs them all.
+      - name: Restore the package cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/pacman
+          key: pacman-${{ hashFiles('snapshot.date') }}-${{ hashFiles('packages/*.txt') }}
+          restore-keys: pacman-${{ hashFiles('snapshot.date') }}-
+
       # Same command as the local build in the README. mkarchiso needs --privileged.
       # EMBED_KALOS: these commits are not released, so the installer ISOs carry KalOS with them.
       - name: Build ISO
-        run: >-
-          docker run --rm --privileged -v "$PWD":/src -w /src -e VARIANT=${{ matrix.variant }} -e EMBED_KALOS=1
-          archlinux:latest bash scripts/build.sh
+        run: |
+          mkdir -p "$RUNNER_TEMP/pacman"
+          docker run --rm --privileged -v "$PWD":/src -w /src -e VARIANT=${{ matrix.variant }} -e EMBED_KALOS=1 \
+            -v "$RUNNER_TEMP/pacman":/var/cache/pacman/pkg archlinux:latest bash scripts/build.sh
 
       - name: Upload ISO
         uses: actions/upload-artifact@v7
@@ -39,3 +50,23 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+      # Not KalOS's own or the AUR packages: they are rebuilt under the same file names, and an old
+      # copy would fail pacman's checksum.
+      - name: Tidy the package cache
+        id: tidy
+        if: matrix.variant == 'live' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cache="$RUNNER_TEMP/pacman"
+          for name in kalos-system $(sed 's/#.*//' packages/aur.txt | awk 'NF {print $1}'); do
+            sudo rm -f "$cache/$name"-*
+          done
+          sudo find "$cache" -mindepth 1 -type d -exec rm -rf {} +  # unfinished downloads
+          sudo chown -R "$USER" "$cache"
+
+      - name: Save the package cache
+        if: steps.tidy.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/pacman
+          key: ${{ steps.cache.outputs.cache-primary-key }}

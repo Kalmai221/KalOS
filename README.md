@@ -25,7 +25,8 @@ Extra apps chosen during installation need internet with every ISO. The two inst
    `migrations/<version>.sh` (or `<version>.before.sh`, run before the upgrade): see `migrations/README.md`.
 2. Commit and push to `main`. Changing `VERSION` is what publishes: other pushes offer nothing.
 3. The "Publish update" workflow makes a GitHub release, then attaches that version's four ISOs to it (about half an hour later). Installed PCs are told within a day and
-   update from Settings > Software Update.
+   update from Settings > Software Update: it downloads while the PC is in use, then installs during a restart
+   behind an "Updating KalOS" screen. Versions that must not be skipped go in `CHECKPOINTS` in `config.env`.
 
 The update packages are not signed: whoever can publish releases of the repository can run code as
 root on installed systems, so protect the GitHub account (two-factor sign-in).

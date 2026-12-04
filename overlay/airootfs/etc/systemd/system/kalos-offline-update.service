@@ -1,0 +1,25 @@
+# Installs a downloaded KalOS update during a restart, before any desktop (systemd.offline-updates(7)).
+[Unit]
+Description=KalOS update
+ConditionPathIsSymbolicLink=/system-update
+Wants=systemd-logind.service systemd-user-sessions.service NetworkManager.service
+After=systemd-logind.service systemd-user-sessions.service NetworkManager.service system-update-pre.target
+Before=system-update.target
+OnFailure=reboot.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=infinity
+User=root
+PAMName=login
+TTYPath=/dev/tty1
+StandardInput=tty
+# the journal only: log text on the console would show as the screen closes
+StandardOutput=journal
+StandardError=journal
+Environment=HOME=/root XDG_RUNTIME_DIR=/run/kalos-update WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1
+Environment=QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+RuntimeDirectory=kalos-update
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/bash /usr/lib/kalos/update/offline.sh
+ExecStopPost=/usr/bin/systemctl --no-block reboot

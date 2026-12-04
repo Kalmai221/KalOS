@@ -1,4 +1,5 @@
-"""The Software Update page of KalOS Settings: checking, installing, progress and errors."""
+"""The Software Update page of KalOS Settings: checking, downloading, progress and errors."""
+import re
 import sys
 import threading
 from pathlib import Path
@@ -11,8 +12,7 @@ import core
 sys.path.append(str(Path(__file__).resolve().parent.parent / "packages"))
 import progress  # noqa: E402
 
-COMMAND = ["/usr/bin/pkexec", "/usr/bin/python", "-u", str(Path(__file__).with_name("apply.py"))]
-HALF = "==> Installing"  # apply.py says this once everything is downloaded
+COMMAND = ["/usr/bin/pkexec", "/usr/bin/python", "-u", str(Path(__file__).with_name("apply.py")), "prepare"]
 
 
 class Updater(QObject):
@@ -26,12 +26,15 @@ class Updater(QObject):
         self._info = {"version": version, "snapshot": snapshot, "update": None, "problem": "", "checked": False}
         self._checking = False
         self._busy = False
-        self._done = False
+        self._done = core.plan() is not None  # downloaded, waiting for a restart
         self._error = {}
+        last = core.result()
+        if last and not last.get("ok") and not self._done:
+            self._error = {"title": f"KalOS {last.get('version', '')} was not installed", "text":
+                           "The update did not finish during the restart. You can try again.", "why": str(last.get("why", ""))}
         self._log = ""
         self._process = None
-        self._tracker = progress.Tracker()
-        self._installing = False
+        self._reset()
         self._checked.connect(self._show)
         self._ready.connect(self._begin)
 
@@ -43,8 +46,31 @@ class Updater(QObject):
     error = Property("QVariantMap", lambda self: self._error, notify=changed)
     log = Property(str, lambda self: self._log, notify=changed)
     stage = Property(str, lambda self: self._tracker.stage, notify=changed)
-    # downloading is the first half of the bar, installing the second
-    percent = Property(int, lambda self: (50 if self._installing else 0) + self._tracker.percent // 2, notify=changed)
+    percent = Property(int, lambda self: self._percent, notify=changed)
+
+    def _reset(self):
+        self._tracker = progress.Tracker()
+        self._part, self._parts, self._percent = 0, 1, 0
+        self._span = (0, 5)  # where the transaction now running sits on one part's bar
+        self._unread = ""
+
+    def _follow(self, text):
+        """One bar for the whole download: apply.py says which part and which pacman command."""
+        *lines, self._unread = (self._unread + text).split("\n")
+        for line in lines:
+            part = re.match(r"==> Part (\d+) of (\d+)", line)
+            if part:
+                self._part, self._parts, self._span = int(part.group(1)) - 1, int(part.group(2)), (0, 5)
+            elif line.startswith("$ pacman"):
+                self._tracker = progress.Tracker()
+                words = line.split()
+                self._span = (5, 85) if "-Suw" in words else (90, 9) if "-Sw" in words else (0, 5)
+            else:
+                self._tracker.feed(line + "\n")
+            base, span = self._span
+            share = min(1.0, max(0.0, (self._tracker.percent - 2) / 44))  # 46 is where a download ends
+            done = (self._part * 100 + base + span * share) / self._parts
+            self._percent = max(self._percent, min(99, int(done)))
 
     @Slot()
     def check(self):
@@ -62,8 +88,8 @@ class Updater(QObject):
     def install(self):
         if self._busy or core.live():
             return
-        self._busy, self._done, self._error, self._log, self._installing = True, False, {}, "", False
-        self._tracker = progress.Tracker()
+        self._busy, self._done, self._error, self._log = True, False, {}, ""
+        self._reset()
         self._tracker.stage = "Checking there is room"
         self.changed.emit()
 
@@ -95,10 +121,7 @@ class Updater(QObject):
     def _read(self):
         text = bytes(self._process.readAllStandardOutput()).decode(errors="replace").replace("\r", "\n")
         self._log = (self._log + text)[-20000:]
-        if not self._installing and HALF in self._log:
-            self._installing, self._tracker = True, progress.Tracker()
-            text = text.split(HALF, 1)[-1]
-        self._tracker.feed(text)
+        self._follow(text)
         self.changed.emit()
 
     def _finished(self, code, _status):
@@ -106,10 +129,12 @@ class Updater(QObject):
         if code:
             self._fail(*progress.explain(self._log, code))
             return
-        self._busy, self._done = False, True
-        version, snapshot = core.installed()
-        self._info = dict(self._info, version=version, snapshot=snapshot, update=None)
+        self._busy, self._done = False, core.plan() is not None
         self.changed.emit()
+
+    @Slot()
+    def restart(self):
+        QProcess.startDetached("/usr/bin/systemctl", ["reboot"])
 
     def _broke(self, error):
         if error == QProcess.FailedToStart:

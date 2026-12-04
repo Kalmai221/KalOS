@@ -57,3 +57,6 @@ cups-filters
 git
 # Flathub apps in KalOS Packages
 flatpak
+
+# a bare screen: the update screen during restarts, and the installer-only ISOs
+cage

@@ -1,12 +1,19 @@
-"""Updates KalOS to the newest release. Run as root:  pkexec python -u /usr/lib/kalos/update/apply.py
+"""Updates KalOS. Run as root.
 
-It takes no arguments: what to install comes only from the project's releases. The whole system
-moves to the release's Arch snapshot at once. Everything is downloaded before anything changes;
-then the release's "before" steps run, and until they have worked a failure puts the old snapshot
-back.
+    apply.py prepare   (from Settings, in the desktop) download everything and arrange for the next
+                       restart to install it. Nothing that is installed changes, except Arch's keys.
+    apply.py offline   (at that restart, by kalos-offline-update.service, before any desktop)
+                       install one step. If there are more, it arranges another restart.
+
+What to install comes only from the project's releases. The whole system moves to a release's Arch
+snapshot at once. A release can name "checkpoints": versions that must be installed, and restarted
+into, before anything later; a system behind them goes through each in turn. The steps of a release
+run around its upgrade; until its "before" steps have worked, a failure puts the old snapshot back.
 """
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,6 +24,10 @@ import core
 MIRRORS = Path("/etc/pacman.d/mirrorlist")
 CONFIG = Path("/etc/pacman.conf")
 CACHE = Path("/var/cache/pacman/pkg")
+SYNC = Path("/var/lib/pacman/sync")
+LOCAL = Path("/var/lib/pacman/local")
+DOWNLOADS = core.STATE / "download"   # a package database per step, apart from the system's
+LINK = Path("/system-update")         # systemd: boot into the update instead of the desktop
 
 
 def say(text):
@@ -37,14 +48,22 @@ def is_installed(name):
     return subprocess.run(["pacman", "-Qq", name], capture_output=True).returncode == 0
 
 
-def with_kalos_repository(version):
-    """A copy of pacman.conf that also has this release's repository."""
+def configure(version, mirrorlist=None):
+    """(without, with) copies of pacman.conf: the second also has this release's repository."""
     text = re.sub(r"\n\[kalos\][^\[]*", "\n", CONFIG.read_text())
-    text += f"\n[kalos]\nSigLevel = Optional TrustAll\nServer = {core.repository(version)}\n"
-    handle, path = tempfile.mkstemp(prefix="kalos-pacman-", suffix=".conf")
-    with os.fdopen(handle, "w") as file:
-        file.write(text)
-    return path
+    if mirrorlist:
+        text = text.replace(str(MIRRORS.as_posix()), str(mirrorlist))
+    made = []
+    for extra in ("", f"\n[kalos]\nSigLevel = Optional TrustAll\nServer = {core.repository(version)}\n"):
+        handle, path = tempfile.mkstemp(prefix="kalos-pacman-", suffix=".conf")
+        with os.fdopen(handle, "w") as file:
+            file.write(text + extra)
+        made.append(path)
+    return made
+
+
+def server(snapshot):
+    return f"Server = https://archive.archlinux.org/repos/{snapshot}/$repo/os/$arch\n"
 
 
 def run_steps(folder, when, old, new):
@@ -82,7 +101,46 @@ def stamp(release):
     path.write_text(text)
 
 
-def update():
+def own_packages():
+    return [name for name in ("yay-bin",) if is_installed(name)]
+
+
+def cached(name, config):
+    """The downloaded file of a KalOS package. pacman -S would ask the server again even so (these
+    packages are not signed), and a restart must not depend on the network: install the file."""
+    listed = subprocess.run(["pacman", "--config", config, "-Sp", "--print-format", "%n %f", f"kalos/{name}"],
+                            capture_output=True, text=True)
+    for line in listed.stdout.splitlines():
+        found, _, filename = line.partition(" ")
+        if found == name and (CACHE / filename).is_file():
+            return str(CACHE / filename)
+    raise core.Problem(f"The downloaded {name} package is missing.")
+
+
+def download(release, first):
+    """Everything one step needs, into pacman's cache, with a database of its own: the system's is
+    not touched, so installing something before the restart stays safe."""
+    folder = DOWNLOADS / release["version"]
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    (folder / "local").symlink_to(LOCAL)
+    mirrors = folder / "mirrorlist"
+    mirrors.write_text(server(release["snapshot"]))
+    plain, full = configure(release["version"], mirrors)
+    database = ["--dbpath", str(folder)]
+    try:
+        pacman(*database, "-Syy", config=full)
+        if first:
+            pacman(*database, "-S", "--needed", "archlinux-keyring", config=full)
+        pacman(*database, "-Suw", config=plain)
+        own = [f"kalos/{name}" for name in own_packages()]
+        pacman(*database, "-Sw", "kalos/kalos-system", *own, *core.added_packages(release), config=full)
+    finally:
+        os.unlink(plain)
+        os.unlink(full)
+
+
+def prepare():
     if os.geteuid() != 0:
         raise core.Problem("Permission was not given.")
     if core.live() and not os.environ.get("KALOS_UPDATE_TEST"):
@@ -94,47 +152,107 @@ def update():
     version, snapshot = core.installed()
     if snapshot and release["snapshot"] < snapshot:
         raise core.Problem("That release is older than this system's packages.")
-    say(f"Updating to KalOS {release['version']} (packages of {release['snapshot']})")
+    steps = core.path_to(release)
+    say(f"Downloading KalOS {release['version']}; nothing is changed yet")
+    for number, step in enumerate(steps):
+        if len(steps) > 1:
+            say(f"Part {number + 1} of {len(steps)}: KalOS {step['version']}")
+        download(step, number == 0)
+    core.STATE.mkdir(parents=True, exist_ok=True)
+    core.PLAN.write_text(json.dumps({"from": version, "steps": steps, "done": 0}))
+    core.RESULT.unlink(missing_ok=True)
+    arm()
+    say(f"KalOS {release['version']} is downloaded. Restart to install it.")
 
+
+def arm():
+    LINK.unlink(missing_ok=True)
+    LINK.symlink_to(core.STATE)
+
+
+def swap_databases(folder):
+    for file in (folder / "sync").glob("*"):
+        shutil.copy2(file, SYNC / file.name)
+
+
+def install(release):
+    """One step, from what is already downloaded."""
+    version = core.installed()[0]
+    say(f"Installing KalOS {release['version']} (packages of {release['snapshot']})")
     added = core.added_packages(release)
-    own = [name for name in ("yay-bin",) if is_installed(name)]
+    own = own_packages()
+    folder = DOWNLOADS / release["version"]
+    if not (folder / "sync").is_dir():
+        raise core.Problem("The downloaded update is missing.")
     old_mirrors = MIRRORS.read_text()
-    config = with_kalos_repository(release["version"])
+    kept = Path(tempfile.mkdtemp(prefix="kalos-sync-"))
+    shutil.copytree(SYNC, kept / "sync")
+    plain, config = configure(release["version"])
     try:
         try:
-            say("Downloading; nothing is changed yet")
-            MIRRORS.write_text(f"Server = https://archive.archlinux.org/repos/{release['snapshot']}/$repo/os/$arch\n")
-            pacman("-Syy", config=config)
-            pacman("-S", "--needed", "archlinux-keyring", config=config)
-            pacman("-Suw")  # without the KalOS repository: kalos-system is installed on its own below
-            pacman("-Sw", "--needed", "kalos/kalos-system", *[f"kalos/{name}" for name in own], *added, config=config)
+            MIRRORS.write_text(server(release["snapshot"]))
+            swap_databases(folder)
             steps_before(version, release["version"])
         except BaseException:
             say("Putting the old package snapshot back")
             MIRRORS.write_text(old_mirrors)
-            subprocess.run(["pacman", "-Syy", "--noconfirm"])
+            swap_databases(kept)
             raise
-        say("Installing")
         core.UNFINISHED.parent.mkdir(parents=True, exist_ok=True)
         if not core.UNFINISHED.exists():
             core.UNFINISHED.write_text(version)
-        pacman("-Su")
-        if added or own:
-            pacman("-S", "--needed", *[f"kalos/{name}" for name in own], *added, config=config)
+        pacman("-Su", config=plain)  # without the KalOS repository: kalos-system is installed on its own below
+        if added:
+            pacman("-S", "--needed", *added, config=plain)
+        if own:
+            pacman("-U", "--needed", *[cached(name, config) for name in own])
         # The first update takes over files the ISO put in place without a package.
-        pacman("-S", "--overwrite", "*", "kalos/kalos-system", config=config)
+        pacman("-U", "--overwrite", "*", cached("kalos-system", config))
         stamp(release)
         run_steps(Path(__file__).parent, "after", version, release["version"])  # the new copy, now in place
         core.UNFINISHED.unlink(missing_ok=True)
     finally:
+        os.unlink(plain)
         os.unlink(config)
-    say(f"KalOS {release['version']} is installed. Restart to finish.")
+        shutil.rmtree(kept, ignore_errors=True)
+
+
+def finish(ok, version, why=""):
+    core.RESULT.write_text(json.dumps({"ok": ok, "version": version, "why": why}))
+    core.RESULT.chmod(0o644)
+    core.PLAN.unlink(missing_ok=True)
+    shutil.rmtree(DOWNLOADS, ignore_errors=True)
+
+
+def offline():
+    LINK.unlink(missing_ok=True)  # first of all: whatever happens, the next boot is not stuck here
+    plan = core.plan()
+    if not plan:
+        raise core.Problem("There is no update waiting.")
+    step = plan["steps"][plan["done"]]
+    try:
+        install(step)
+    except BaseException as error:
+        finish(False, step["version"], str(error) or "It was interrupted.")
+        raise
+    plan["done"] += 1
+    if plan["done"] < len(plan["steps"]):
+        core.PLAN.write_text(json.dumps(plan))
+        arm()
+        say("Restarting to continue")
+    else:
+        finish(True, step["version"])
+        say(f"KalOS {step['version']} is installed")
 
 
 def main():
+    modes = {"prepare": prepare, "offline": offline}
+    mode = sys.argv[1] if len(sys.argv) == 2 else "prepare"
     try:
-        update()
-    except core.Problem as problem:
+        if mode not in modes:
+            raise core.Problem("Unknown request.")
+        modes[mode]()
+    except (core.Problem, OSError) as problem:
         print(f"error: {problem}", flush=True)
         return 1
     return 0

@@ -52,9 +52,21 @@ jobs:
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "tag=v$new" >> "$GITHUB_OUTPUT"
 
+      # Arch packages already downloaded (see build.yml). Only read here.
+      - name: Restore the package cache
+        if: steps.version.outputs.publish == 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/pacman
+          key: pacman-${{ hashFiles('snapshot.date') }}-${{ hashFiles('packages/*.txt') }}
+          restore-keys: pacman-${{ hashFiles('snapshot.date') }}-
+
       - name: Build the update
         if: steps.version.outputs.publish == 'true'
-        run: docker run --rm --privileged -v "$PWD":/src -w /src archlinux:latest bash scripts/make-update.sh
+        run: |
+          mkdir -p "$RUNNER_TEMP/pacman"
+          docker run --rm --privileged -v "$PWD":/src -w /src -v "$RUNNER_TEMP/pacman":/var/cache/pacman/pkg \
+            archlinux:latest bash scripts/make-update.sh
 
       - name: Publish the release
         if: steps.version.outputs.publish == 'true'
@@ -85,6 +97,15 @@ jobs:
         with:
           ref: ${{ needs.release.outputs.tag }}  # exactly what was released
 
+      # Arch packages already downloaded (see build.yml). Saved by the live ISO's job.
+      - name: Restore the package cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/pacman
+          key: pacman-${{ hashFiles('snapshot.date') }}-${{ hashFiles('packages/*.txt') }}
+          restore-keys: pacman-${{ hashFiles('snapshot.date') }}-
+
       - name: Build ISO
         id: build
         run: |
@@ -93,7 +114,9 @@ jobs:
             echo "$TAG has no $VARIANT ISO."
             exit 0
           fi
-          docker run --rm --privileged -v "$PWD":/src -w /src -e VARIANT archlinux:latest bash scripts/build.sh
+          mkdir -p "$RUNNER_TEMP/pacman"
+          docker run --rm --privileged -v "$PWD":/src -w /src -e VARIANT \
+            -v "$RUNNER_TEMP/pacman":/var/cache/pacman/pkg archlinux:latest bash scripts/build.sh
           echo "built=true" >> "$GITHUB_OUTPUT"
 
       - name: Attach the ISO to the release
@@ -112,3 +135,23 @@ jobs:
           fi
           (cd out && sha256sum "$(basename "$iso")") > "$RUNNER_TEMP/$(basename "$iso").sha256"
           gh release upload "$TAG" "$iso" "$RUNNER_TEMP/$(basename "$iso").sha256" --clobber
+
+      # Not KalOS's own or the AUR packages: they are rebuilt under the same file names, and an old
+      # copy would fail pacman's checksum.
+      - name: Tidy the package cache
+        id: tidy
+        if: env.VARIANT == 'live' && steps.cache.outputs.cache-hit != 'true' && steps.build.outputs.built == 'true'
+        run: |
+          cache="$RUNNER_TEMP/pacman"
+          for name in kalos-system $(sed 's/#.*//' packages/aur.txt | awk 'NF {print $1}'); do
+            sudo rm -f "$cache/$name"-*
+          done
+          sudo find "$cache" -mindepth 1 -type d -exec rm -rf {} +  # unfinished downloads
+          sudo chown -R "$USER" "$cache"
+
+      - name: Save the package cache
+        if: steps.tidy.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/pacman
+          key: ${{ steps.cache.outputs.cache-primary-key }}

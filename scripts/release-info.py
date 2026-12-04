@@ -15,7 +15,10 @@ def entries(path):
     return [line.split()[0] for line in lines if line]
 
 
-version = re.search(r'^VERSION="([^"]+)"', (root / "config.env").read_text(encoding="utf-8"), re.M).group(1)
+config = (root / "config.env").read_text(encoding="utf-8")
+version = re.search(r'^VERSION="([^"]+)"', config, re.M).group(1)
+checkpoints = re.search(r'^CHECKPOINTS="([^"]*)"', config, re.M)
+checkpoints = checkpoints.group(1).split() if checkpoints else []
 notes = root / "RELEASE_NOTES.md"
 packages = entries(root / "packages/base.txt")
 release = {
@@ -23,6 +26,7 @@ release = {
     "snapshot": (root / "snapshot.date").read_text(encoding="utf-8").strip(),
     "notes": notes.read_text(encoding="utf-8").strip() if notes.is_file() else "",
     "packages": packages,
+    "checkpoints": checkpoints,
 }
 folder.mkdir(parents=True, exist_ok=True)
 (folder / "release.json").write_text(json.dumps(release, indent=1) + "\n", encoding="utf-8")

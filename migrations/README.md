@@ -16,12 +16,27 @@ Both run as root. Fresh installs run neither.
 - **after**: for what the new files need: enabling a service, changing a setting existing users
   already have, removing a file left over from the ISO.
 
+## Checkpoints: updates that need a restart in between
+
+Updates install during a restart. A system several versions behind normally jumps straight to the
+newest one. If some version has to be installed *and restarted into* before anything later (a new
+bootloader or kernel layout, say), add it to `CHECKPOINTS` in `config.env`:
+
+```bash
+CHECKPOINTS="0.2.0 0.4.0"
+```
+
+A system on 0.1.x updating to 0.5.0 then installs 0.2.0, restarts, installs 0.4.0, restarts,
+installs 0.5.0 and starts the desktop. Everything is downloaded before the first restart. A
+checkpoint must be a published release (0.1.2 or later) and should stay in the list for good.
+
 Rules:
 
 - Bash, with `set -euo pipefail` already on. `$KALOS_FROM` and `$KALOS_TO` are the versions.
 - Safe to run twice: if anything fails, the whole update is offered again and the steps rerun.
 - Keep old scripts. A system several versions behind runs all its "before" steps (oldest first),
-  upgrades once, then all its "after" steps.
+  upgrades once, then all its "after" steps (once per checkpoint it passes through).
+- They run during a restart, with no desktop and nobody to answer a question.
 - So a script can meet a newer KalOS than the one it was written for: check that a file, package or
   service exists before touching it.
 

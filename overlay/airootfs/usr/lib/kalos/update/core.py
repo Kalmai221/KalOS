@@ -15,7 +15,10 @@ PROJECT = "https://github.com/Kalmai221/KalOS/releases"
 LATEST = os.environ.get("KALOS_UPDATE_URL", f"{PROJECT}/latest/download")
 RELEASE = Path("/usr/share/kalos/release.json")      # this system's version
 PACKAGES = Path("/usr/share/kalos/packages.list")    # what that version added to Arch
-UNFINISHED = Path("/var/lib/kalos/updating-from")    # there while an update is not complete
+STATE = Path("/var/lib/kalos")
+UNFINISHED = STATE / "updating-from"    # there while an update is not complete
+PLAN = STATE / "update-plan.json"       # downloaded, waiting for a restart (or between two)
+RESULT = STATE / "update-result.json"   # how the last restart-time update went
 
 VERSION = re.compile(r"\d+(\.\d+){1,3}")
 SNAPSHOT = re.compile(r"\d{4}/\d\d/\d\d")
@@ -62,7 +65,11 @@ def numbers(version):
 
 def latest():
     """The newest release, checked field by field, or None if nothing has been published."""
-    request = urllib.request.Request(f"{LATEST}/release.json", headers={"User-Agent": "kalos-update"})
+    return fetch(LATEST)
+
+
+def fetch(folder):
+    request = urllib.request.Request(f"{folder}/release.json", headers={"User-Agent": "kalos-update"})
     try:
         with urllib.request.urlopen(request, timeout=30) as answer:
             data = json.loads(answer.read(200_000))
@@ -78,17 +85,48 @@ def latest():
         raise Problem("Could not reach the update server. Check your internet connection.") from error
     try:
         release = {"version": str(data["version"]), "snapshot": str(data["snapshot"]),
-                   "notes": str(data.get("notes", ""))[:4000], "packages": [str(p) for p in data.get("packages", [])]}
+                   "notes": str(data.get("notes", ""))[:4000], "packages": [str(p) for p in data.get("packages", [])],
+                   "checkpoints": [str(v) for v in data.get("checkpoints", [])]}
     except (KeyError, TypeError, AttributeError) as error:
         raise Problem("The update information is damaged.") from error
     if not (VERSION.fullmatch(release["version"]) and SNAPSHOT.fullmatch(release["snapshot"])
-            and all(PACKAGE.fullmatch(name) for name in release["packages"])):
+            and all(PACKAGE.fullmatch(name) for name in release["packages"])
+            and all(VERSION.fullmatch(v) for v in release["checkpoints"])):
         raise Problem("The update information is damaged.")
     return release
 
 
 def repository(version):
-    return os.environ.get("KALOS_UPDATE_REPO", f"{PROJECT}/download/v{version}")
+    return os.environ.get("KALOS_UPDATE_REPO", f"{PROJECT}/download/v{{version}}").replace("{version}", version)
+
+
+def path_to(release):
+    """The releases to install, in order: each checkpoint not yet passed, then the newest."""
+    have = numbers(installed()[0])
+    between = sorted((v for v in set(release["checkpoints"]) if have < numbers(v) < numbers(release["version"])), key=numbers)
+    steps = []
+    for version in between:
+        step = fetch(repository(version))
+        if not step or step["version"] != version:
+            raise Problem(f"KalOS {version}, which has to be installed first, is not available.")
+        steps.append(step)
+    return steps + [release]
+
+
+def plan():
+    """The update waiting for a restart, or None."""
+    try:
+        found = json.loads(PLAN.read_text(encoding="utf-8"))
+        return found if 0 <= found["done"] < len(found["steps"]) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def result():
+    try:
+        return json.loads(RESULT.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
 
 
 def newer(release):

@@ -525,8 +525,6 @@ class Installer:
         self.chroot("pacman-key", "--init")
         self.chroot("pacman-key", "--populate", "archlinux")
         self.chroot("pacman", "-Rn", "--noconfirm", "mkinitcpio-archiso", check=False)
-        if not downloading():  # the offline ISO carried it for the installer only
-            self.chroot("pacman", "-Rns", "--noconfirm", "cage", check=False)
 
     def warn(self, message):
         print(f"!! {message}", flush=True)

@@ -917,8 +917,8 @@ ApplicationWindow {
                                 font.pixelSize: 18
                                 font.weight: Font.DemiBold
                                 text: upd.live ? "This is the live system"
-                                    : upd.busy ? "Updating KalOS"
-                                    : upd.done ? "KalOS is updated"
+                                    : upd.busy ? "Downloading the update"
+                                    : upd.done ? "Restart to install the update"
                                     : upd.checking || !upd.info.checked ? "Checking for updates…"
                                     : updates.release ? "KalOS " + updates.release.version + " is ready"
                                     : upd.info.problem ? "Could not check for updates" : "KalOS is up to date"
@@ -928,16 +928,21 @@ ApplicationWindow {
                                 wrapMode: Text.Wrap
                                 color: win.muted
                                 text: upd.live ? "Updates are for installed copies of KalOS. Install it to receive them."
-                                    : upd.busy ? "Keep the computer on and connected until this has finished."
-                                    : upd.done ? "Restart the computer to finish."
+                                    : upd.busy ? "You can keep using the computer. Stay connected to the internet."
+                                    : upd.done ? "Save your work first. The computer shows an updating screen and may restart more than once."
                                     : upd.info.problem ? upd.info.problem
                                     : "You have version " + upd.info.version + (upd.info.snapshot ? ", with packages of " + upd.info.snapshot : "") + "."
                             }
                         }
                         Button2 {
+                            visible: upd.done
+                            text: "Restart now"
+                            onClicked: upd.restart()
+                        }
+                        Button2 {
                             visible: !upd.live && !upd.busy && !upd.done && updates.release !== null
                             primary: true
-                            text: upd.error.title ? "Try again" : "Update now"
+                            text: upd.error.title ? "Try again" : "Download update"
                             onClicked: upd.install()
                         }
                         Button2 {
