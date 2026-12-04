@@ -17,17 +17,24 @@ jobs:
   iso:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [live, offline, installer, installer-cli]  # see scripts/build.sh
     steps:
       - uses: actions/checkout@v7
 
       # Same command as the local build in the README. mkarchiso needs --privileged.
+      # EMBED_KALOS: these commits are not released, so the installer ISOs carry KalOS with them.
       - name: Build ISO
-        run: docker run --rm --privileged -v "$PWD":/src -w /src archlinux:latest bash scripts/build.sh
+        run: >-
+          docker run --rm --privileged -v "$PWD":/src -w /src -e VARIANT=${{ matrix.variant }} -e EMBED_KALOS=1
+          archlinux:latest bash scripts/build.sh
 
       - name: Upload ISO
         uses: actions/upload-artifact@v7
         with:
-          name: iso
+          name: iso-${{ matrix.variant }}
           path: out/*.iso
           if-no-files-found: error
           compression-level: 0

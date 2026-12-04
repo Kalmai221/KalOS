@@ -1,0 +1,8 @@
+# What the graphical installer ISO adds: a screen for it.
+cage
+mesa
+pyside6
+qt6-declarative
+qt6-wayland
+qt6-svg
+inter-font

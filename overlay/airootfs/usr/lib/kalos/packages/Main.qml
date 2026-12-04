@@ -3,6 +3,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../common"
 
 ApplicationWindow {
     id: win
@@ -700,36 +701,17 @@ ApplicationWindow {
                                 Words { Layout.fillWidth: true; text: pkg.busy !== "" ? pkg.busy : pkg.outcome; color: pkg.failed ? "#ff8a8e" : win.ink; font.weight: Font.DemiBold }
                                 Words { visible: pkg.busy !== ""; Layout.fillWidth: true; text: pkg.stage; color: win.muted; font.pixelSize: 11 }
                             }
-                            Words { visible: pkg.busy !== ""; text: pkg.percent + "%"; color: "#b9aeff"; font.pixelSize: 20; font.weight: Font.DemiBold }
+                            Words { visible: pkg.busy !== ""; text: Math.round(packageBar.shown) + "%"; color: "#b9aeff"; font.pixelSize: 20; font.weight: Font.DemiBold }
                             Action { visible: pkg.log !== ""; text: win.showLog ? "Hide details" : "Details"; onClicked: win.showLog = !win.showLog }
                             Action { visible: pkg.busy === ""; text: "Close"; onClicked: { win.showLog = false; pkg.dismissOutcome() } }
                         }
-                        Rectangle {
-                            id: track
+                        SmoothBar {
+                            id: packageBar
                             visible: pkg.busy !== ""
                             Layout.fillWidth: true
-                            implicitHeight: 10
-                            radius: 5
-                            color: "#33ffffff"
-                            clip: true
-                            Accessible.role: Accessible.ProgressBar
-                            Rectangle {
-                                height: parent.height
-                                radius: 5
-                                width: Math.max(height, parent.width * pkg.percent / 100)
-                                color: win.accent
-                                Behavior on width { NumberAnimation { duration: 300 } }
-                            }
-                            // a light that keeps moving through the long silent stretches
-                            Rectangle {
-                                width: 80; height: parent.height; radius: 5
-                                color: "#40ffffff"
-                                SequentialAnimation on x {
-                                    running: pkg.busy !== ""
-                                    loops: Animation.Infinite
-                                    NumberAnimation { from: -80; to: track.width; duration: 1500 }
-                                }
-                            }
+                            value: pkg.percent
+                            active: pkg.busy !== ""
+                            from: win.accent
                         }
                     }
                     ScrollView {

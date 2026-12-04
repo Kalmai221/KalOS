@@ -25,6 +25,7 @@ LAYOUTS = {"us": "English (US)", "gb": "English (UK)", "de": "German", "fr": "Fr
 CHOICES = {  # key: the values it may take
     "buttons": ("right", "left"),
     "animation": (0.0, 0.5, 1.0, 1.5),
+    "titleGradient": (True, False),
     "dockHiding": ("none", "dodgewindows", "autohide"),
     "dockHeight": (44, 48, 56),
     "taskbarAlign": ("center", "left"),
@@ -92,6 +93,7 @@ def read_appearance():
         "wallpaper": current,
         "buttons": "left" if "X" in kread("kwinrc", ["org.kde.kdecoration2"], "ButtonsOnLeft", "M") else "right",
         "animation": float(kread("kdeglobals", ["KDE"], "AnimationDurationFactor", 1) or 1),
+        "titleGradient": kread("auroraerc", ["org.kalos.decoration"], "AnimateGradient", "true") != "false",
         "night": bool(ctl.prop(*ctl.NIGHT, "enabled")),
         "temperature": int(temperature) if temperature.isdigit() else 4500,
     }
@@ -348,6 +350,9 @@ def set_value(key, value):
         kwin_reload()
     elif key == "animation":
         kwrite("kdeglobals", ["KDE"], "AnimationDurationFactor", value)
+    elif key == "titleGradient":
+        kwrite("auroraerc", ["org.kalos.decoration"], "AnimateGradient", value)
+        kwin_reload()
     elif key == "night":
         if bool(value) != bool(ctl.prop(*ctl.NIGHT, "enabled")):
             ctl.toggle("night")

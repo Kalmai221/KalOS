@@ -1,6 +1,15 @@
 # KalOS ISO injector
 
-You edit files here; CI injects them into the stock Arch ISO profile and builds a bootable KDE live ISO.
+You edit files here; CI injects them into the stock Arch ISO profile and builds bootable KalOS ISOs.
+
+| ISO | Boots to | Gets KalOS from |
+|---|---|---|
+| `kalos` (live) | the KDE desktop, to try or install | the ISO: no internet needed |
+| `kalos-offline` | the installer | the ISO: no internet needed |
+| `kalos-installer` | the installer (small ISO) | downloads Arch and KalOS while installing |
+| `kalos-installer-cli` | the text-mode installer (smallest) | downloads Arch and KalOS while installing |
+
+Extra apps chosen during installation need internet with every ISO. The two installer ISOs install the version they were built as.
 
 | You change | What it does |
 |---|---|
@@ -15,7 +24,7 @@ You edit files here; CI injects them into the stock Arch ISO profile and builds 
    If installed systems need more than new files (a service enabled, a setting changed), add
    `migrations/<version>.sh` (or `<version>.before.sh`, run before the upgrade): see `migrations/README.md`.
 2. Commit and push to `main`. Changing `VERSION` is what publishes: other pushes offer nothing.
-3. The "Publish update" workflow makes a GitHub release. Installed PCs are told within a day and
+3. The "Publish update" workflow makes a GitHub release, then attaches that version's four ISOs to it (about half an hour later). Installed PCs are told within a day and
    update from Settings > Software Update.
 
 The update packages are not signed: whoever can publish releases of the repository can run code as
@@ -31,7 +40,7 @@ Never pin single packages; always move the whole snapshot.
 ## Build
 - **CI:** push to `main`, download the ISO from the workflow run's artifacts.
 - **Locally (Docker):**
-  `docker run --rm --privileged -v "$PWD":/src -w /src archlinux:latest bash scripts/build.sh` → ISO in `out/`.
+  `docker run --rm --privileged -v "$PWD":/src -w /src archlinux:latest bash scripts/build.sh` → ISO in `out/`. Add `-e VARIANT=offline` (or `installer`, `installer-cli`) for the other ISOs.
 
 ## Notes
 - The ISO builds locally; the GitHub workflow is new and may need tweaks.

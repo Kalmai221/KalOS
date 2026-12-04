@@ -131,7 +131,7 @@ Item {
                 width: root.number <= 0 ? 0
                     : Math.max(height, parent.width * Math.min(1, root.number / Math.max(1, root.osdMaxValue)))
                 color: root.accent
-                Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                Behavior on width { SmoothedAnimation { velocity: -1; duration: 220 } }  // smooth when a key repeats
                 Behavior on color { ColorAnimation { duration: 140 } }
             }
             // Where 100% sits, when the volume may go higher.

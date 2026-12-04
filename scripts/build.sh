@@ -5,6 +5,13 @@
 #   3. start from the stock archiso "releng" profile and inject our changes
 #   4. run mkarchiso
 #
+# VARIANT picks the ISO:
+#   live       (default) boots to the KalOS desktop to try; installs by copying itself. No internet needed.
+#   offline    boots straight to the installer; installs by copying itself. No internet needed.
+#   installer  small: only the installer. It downloads Arch (pinned snapshot) and KalOS (the GitHub
+#              release of this VERSION). EMBED_KALOS=1 puts KalOS's own packages on the ISO instead,
+#              for test builds of a version that is not released.
+#   installer-cli  the same, in text mode: smaller still.
 # FAST=1 compresses with zstd instead of xz: several times quicker, a larger ISO. For test builds.
 set -euo pipefail
 
@@ -16,7 +23,9 @@ WORK="${WORK:-/tmp/kalos-work}"
 OUT="${OUT:-$ROOT/out}"
 SNAP="$(tr -d '[:space:]' < "$ROOT/snapshot.date")"
 
+VARIANT="${VARIANT:-live}"
 die() { echo "error: $*" >&2; exit 1; }
+case $VARIANT in live|offline|installer|installer-cli) ;; *) die "VARIANT must be live, offline, installer or installer-cli" ;; esac
 # Print list entries: strip comments, trailing spaces and blank lines.
 read_list() { sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$1" | awk 'NF'; }
 # The Arch archive is slow and sometimes stalls: retry (finished downloads stay cached).
@@ -47,15 +56,29 @@ while read -r name _; do
   sed -i "/^${name}\$/d" "$PROFILE/packages.x86_64"
 done < <(read_list "$ROOT/packages/remove.txt" | sed 's/#.*//' | awk 'NF')
 rm -rf "$PROFILE/airootfs/etc/systemd/system/cloud-init.target.wants"
+DOWNLOADS=
+[[ $VARIANT == installer* ]] && DOWNLOADS=1
+if [[ $DOWNLOADS ]]; then
+  # what the installer downloads: everything the other ISOs carry, minus what only an ISO needs
+  { sed 's/#.*//' "$PROFILE/packages.x86_64"; read_list "$ROOT/packages/base.txt"; } | awk 'NF && !seen[$1]++ {print $1}' \
+    | grep -vxF -f <(read_list "$ROOT/packages/live-only.txt") > "$WORK/install-packages.list"
+  # the ISO itself: only the installer
+  read_list "$ROOT/packages/installer-iso.txt" > "$PROFILE/packages.x86_64"
+  if [[ $VARIANT == installer ]]; then read_list "$ROOT/packages/installer-gui.txt" >> "$PROFILE/packages.x86_64"; fi
+fi
 
 # Download the ISO's official packages up front, so a stall doesn't abort mkarchiso.
 echo "==> Downloading ISO packages"
 mkdir -p "$WORK/db"
-mapfile -t PKGS < <({ cat "$PROFILE/packages.x86_64"; read_list "$ROOT/packages/base.txt"; } | sed 's/#.*//' | awk 'NF' | sort -u)
+if [[ $DOWNLOADS ]]; then
+  mapfile -t PKGS < "$PROFILE/packages.x86_64"
+else
+  mapfile -t PKGS < <({ cat "$PROFILE/packages.x86_64"; read_list "$ROOT/packages/base.txt"; echo cage; } | sed 's/#.*//' | awk 'NF' | sort -u)
+fi
 retry pacman -Syw --noconfirm --dbpath "$WORK/db" "${PKGS[@]}"
 
 # ---------------------------------------------------------------- 2. AUR
-if [[ -n "$(read_list "$ROOT/packages/aur.txt")" ]]; then
+if [[ ! $DOWNLOADS && -n "$(read_list "$ROOT/packages/aur.txt")" ]]; then
   echo "==> Building AUR packages"
   REPO="$WORK/repo"
   mkdir -p "$REPO"
@@ -90,25 +113,40 @@ fi
 
 # ---------------------------------------------------------------- 3. inject
 echo "==> Injecting packages and overlay"
-{
-  cat "$PROFILE/packages.x86_64"
-  read_list "$ROOT/packages/base.txt"
-  read_list "$ROOT/packages/aur.txt" | awk '{print $1}'
-} | awk 'NF && !seen[$0]++' > "$WORK/packages.new"
-mv "$WORK/packages.new" "$PROFILE/packages.x86_64"
+if [[ ! $DOWNLOADS ]]; then
+  {
+    cat "$PROFILE/packages.x86_64"
+    read_list "$ROOT/packages/base.txt"
+    read_list "$ROOT/packages/aur.txt" | awk '{print $1}'
+    if [[ $VARIANT == offline ]]; then echo cage; fi
+  } | awk 'NF && !seen[$0]++' > "$WORK/packages.new"
+  mv "$WORK/packages.new" "$PROFILE/packages.x86_64"
+fi
 
 # Branding in profiledef and boot menus
+SUFFIX="-$VARIANT"
+[[ $VARIANT == live ]] && SUFFIX=
 sed -i \
-  -e "s|^iso_name=.*|iso_name=\"$ISO_NAME\"|" \
+  -e "s|^iso_name=.*|iso_name=\"$ISO_NAME$SUFFIX\"|" \
   -e "s|^iso_label=.*|iso_label=\"${ISO_LABEL}_\$(date +%Y%m)\"|" \
   -e "s|^iso_publisher=.*|iso_publisher=\"$ISO_PUBLISHER\"|" \
-  -e "s|^iso_application=.*|iso_application=\"$DISTRO_NAME Live\"|" \
+  -e "s|^iso_application=.*|iso_application=\"$DISTRO_NAME $VARIANT\"|" \
   "$PROFILE/profiledef.sh"
 grep -rlI "Arch Linux" "$PROFILE"/{grub,syslinux,efiboot} 2>/dev/null \
   | xargs -r sed -i "s/Arch Linux/$DISTRO_NAME/g"
 
 # Your overlay: mirrors the profile layout (airootfs/, grub/, syslinux/, ...)
-rsync -a "$ROOT/overlay/" "$PROFILE/"
+if [[ $DOWNLOADS ]]; then
+  # of KalOS itself only the installer and what it draws with
+  rsync -a --exclude=/airootfs "$ROOT/overlay/" "$PROFILE/"
+  (cd "$ROOT/overlay/airootfs" && rsync -aR usr/lib/kalos/install usr/lib/kalos/common \
+    usr/share/icons/hicolor/scalable/apps/kalos.svg "$PROFILE/airootfs/")
+  install -Dm644 "$WORK/install-packages.list" "$PROFILE/airootfs/usr/share/kalos/install-packages.list"
+  # releng gives root the zsh shell, which these ISOs do not carry: without it nothing can log in
+  sed -i 's|/usr/bin/zsh|/usr/bin/bash|' "$PROFILE/airootfs/etc/passwd"
+else
+  rsync -a "$ROOT/overlay/" "$PROFILE/"
+fi
 
 # The KalOS boot menu: GRUB with a theme instead of the plain systemd-boot list (overlay/grub/).
 sed -i "s/'uefi.systemd-boot'/'uefi.grub'/" "$PROFILE/profiledef.sh"
@@ -124,12 +162,28 @@ sed -i '/archisobasedir=/ s/$/ cow_spacesize=50%/' "$PROFILE"/syslinux/*.cfg
 SYSD="$PROFILE/airootfs/etc/systemd/system"
 find "$SYSD" -type l \( -name 'systemd-networkd*' -o -name 'iwd.service' \) -delete
 mkdir -p "$SYSD/multi-user.target.wants"
+if [[ ! $DOWNLOADS ]]; then
 ln -sf /usr/lib/systemd/system/sddm.service "$SYSD/display-manager.service"
+fi
 ln -sf /usr/lib/systemd/system/NetworkManager.service "$SYSD/multi-user.target.wants/NetworkManager.service"
 # Bluetooth and printing, for their pages in KalOS Settings
-ln -sf /usr/lib/systemd/system/bluetooth.service "$SYSD/multi-user.target.wants/bluetooth.service"
-mkdir -p "$SYSD/sockets.target.wants"
-ln -sf /usr/lib/systemd/system/cups.socket "$SYSD/sockets.target.wants/cups.socket"
+if [[ ! $DOWNLOADS ]]; then
+  ln -sf /usr/lib/systemd/system/bluetooth.service "$SYSD/multi-user.target.wants/bluetooth.service"
+  mkdir -p "$SYSD/sockets.target.wants"
+  ln -sf /usr/lib/systemd/system/cups.socket "$SYSD/sockets.target.wants/cups.socket"
+fi
+
+# Installer and offline ISOs: straight into the installer. The marker also stops the login screen.
+if [[ $VARIANT != live ]]; then
+  : > "$PROFILE/airootfs/etc/kalos-installer-only"
+  service=kalos-installer.service
+  [[ $VARIANT == installer-cli ]] && service=kalos-installer-cli.service
+  install -Dm644 "$ROOT/installer/$service" "$PROFILE/airootfs/usr/lib/systemd/system/kalos-installer.service"
+  ln -sf /usr/lib/systemd/system/kalos-installer.service "$SYSD/multi-user.target.wants/kalos-installer.service"
+fi
+if [[ $VARIANT == offline ]]; then
+  install -Dm644 "$ROOT/installer/sddm-not-here.conf" "$PROFILE/airootfs/etc/systemd/system/sddm.service.d/installer.conf"
+fi
 
 # os-release
 cat > "$PROFILE/airootfs/etc/os-release" <<EOF
@@ -145,6 +199,17 @@ EOF
 # This build's version and package list, which the updater compares releases with
 python "$ROOT/scripts/release-info.py" "$ROOT" "$PROFILE/airootfs/usr/share/kalos"
 
+# A test build of a version that is not on GitHub: carry KalOS's own packages along
+if [[ $DOWNLOADS && ${EMBED_KALOS:-0} == 1 ]]; then
+  echo "==> Putting KalOS's packages on the ISO (test build)"
+  EMBED="$(mktemp -d "$WORK/embed.XXXXXX")"
+  chmod 755 "$EMBED"
+  OUT="$EMBED" bash "$ROOT/scripts/make-update.sh"
+  mkdir -p "$PROFILE/airootfs/usr/share/kalos/repo"
+  find "$EMBED" -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec cp -t "$PROFILE/airootfs/usr/share/kalos/repo/" {} +
+  cp -L "$EMBED"/kalos.db "$EMBED"/kalos.files "$PROFILE/airootfs/usr/share/kalos/repo/"
+fi
+
 # Keep the installed/live system on the same pinned snapshot
 install -Dm644 /etc/pacman.d/mirrorlist "$PROFILE/airootfs/etc/pacman.d/mirrorlist"
 
@@ -157,6 +222,10 @@ file_permissions+=(["/usr/local/bin/kcmshell6"]="0:0:755")
 # The installer (removed again from installed systems)
 file_permissions+=(["/etc/skel/Desktop/org.kalos.install.desktop"]="0:0:755")
 EOF
+# the installer ISOs have only some of these files
+if [[ $DOWNLOADS ]]; then
+  sed -i -e '/\["\/etc\/sudoers.d\/10-wheel"\]/d' -e '/\["\/usr\/local\/bin\//d' -e '/org.kalos.install.desktop/d' "$PROFILE/profiledef.sh"
+fi
 
 # Dev builds only: if dev.pub exists, let that key SSH in as root so
 # scripts/vm-sync.ps1 can update a running VM. It is gitignored, so CI ISOs

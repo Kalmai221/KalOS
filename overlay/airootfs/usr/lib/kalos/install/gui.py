@@ -1,7 +1,10 @@
 """KalOS installer, graphical. The design is in Installer.qml, the work in engine.py (run as root
 through pkexec, so the KalOS window asks for permission first).
 
-usage: gui.py            open on the "Try or install" screen
+usage: gui.py            open on the welcome screen
+
+On the installer and offline ISOs there is no desktop: this is the whole screen, and it also joins
+Wi-Fi and turns the computer off.
 """
 import json
 import os
@@ -17,6 +20,7 @@ from PySide6.QtQuickControls2 import QQuickStyle
 
 import engine
 import catalog
+import net
 
 ENGINE = str(Path(__file__).with_name("engine.py"))
 
@@ -24,6 +28,7 @@ ENGINE = str(Path(__file__).with_name("engine.py"))
 class Install(QObject):
     changed = Signal()
     disksChanged = Signal()
+    wifiChanged = Signal()
 
     def __init__(self):
         super().__init__()
@@ -38,7 +43,13 @@ class Install(QObject):
         self._advice = ""
         self._checks = []
         self._started = 0.0
-        self._online = True
+        self._online = False
+        self._networks = []
+        self._ports = []
+        self._has_wifi = False
+        self._scanning = False
+        self._wifi_message = ""
+        self._joining = False
         self._buffer = ""
         self._process = None
 
@@ -48,6 +59,15 @@ class Install(QObject):
     keyboards = Property("QVariantList", lambda self: [{"id": k, "name": n} for k, (n, _) in engine.KEYBOARDS.items()],
                          constant=True)
     live = Property(bool, lambda self: engine.LIVE_MEDIUM.is_dir(), constant=True)
+    installerOnly = Property(bool, lambda self: engine.INSTALLER_ONLY.exists(), constant=True)
+    downloads = Property(bool, lambda self: engine.downloading(), constant=True)
+    version = Property(str, lambda self: engine.version(), constant=True)
+    networks = Property("QVariantList", lambda self: self._networks, notify=wifiChanged)
+    wifiMessage = Property(str, lambda self: self._wifi_message, notify=wifiChanged)
+    joining = Property(bool, lambda self: self._joining, notify=wifiChanged)
+    ports = Property("QVariantList", lambda self: self._ports, notify=wifiChanged)
+    hasWifi = Property(bool, lambda self: self._has_wifi, notify=wifiChanged)
+    scanning = Property(bool, lambda self: self._scanning, notify=wifiChanged)
     defaults = Property("QVariantMap", lambda self: engine.DEFAULTS, constant=True)
     percent = Property(int, lambda self: self._percent, notify=changed)
     status = Property(str, lambda self: self._status, notify=changed)
@@ -88,6 +108,57 @@ class Install(QObject):
             self.changed.emit()
         threading.Thread(target=check, daemon=True).start()
 
+    def _look(self, rescan=False):
+        self._ports = net.wired()
+        self._has_wifi = net.has_wifi()
+        self._networks = net.wifi(rescan) if self._has_wifi else []
+        self._online = engine.online()
+        self.wifiChanged.emit()
+        self.changed.emit()
+
+    @Slot(bool)
+    def scanNetworks(self, rescan):
+        """Ethernet ports and Wi-Fi networks; rescan asks the Wi-Fi card to look again."""
+        if self._scanning or self._joining:
+            return
+        self._scanning = True
+        self.wifiChanged.emit()
+
+        def scan():
+            try:
+                self._look(rescan)
+            finally:
+                self._scanning = False
+                self.wifiChanged.emit()
+
+        threading.Thread(target=scan, daemon=True).start()
+
+    def _connect(self, name, work):
+        if self._joining:
+            return
+        self._joining, self._wifi_message = True, f"Connecting to {name}…"
+        self.wifiChanged.emit()
+
+        def connect():
+            self._wifi_message = work()
+            self._joining = False
+            self._look()
+
+        threading.Thread(target=connect, daemon=True).start()
+
+    @Slot(str, str, bool)
+    def joinWifi(self, ssid, password, hidden):
+        if ssid:
+            self._connect(ssid, lambda: net.join(ssid, password, hidden))
+
+    @Slot(str)
+    def connectWired(self, device):
+        self._connect(device, lambda: net.connect_wired(device))
+
+    @Slot()
+    def shutDown(self):
+        QProcess.startDetached("systemctl", ["poweroff"])
+
     @Slot()
     def rescan(self):
         found = engine.disks()
@@ -111,7 +182,10 @@ class Install(QObject):
         process = QProcess(self)
         process.readyReadStandardOutput.connect(self._read)
         process.finished.connect(self._finished)
-        process.start("pkexec", ["/usr/bin/python", ENGINE, "install"])
+        if os.geteuid() == 0:  # the installer-only ISOs
+            process.start("/usr/bin/python", [ENGINE, "install"])
+        else:
+            process.start("pkexec", ["/usr/bin/python", ENGINE, "install"])
         process.write(json.dumps(dict(choices)).encode())  # the password stays off the command line
         process.closeWriteChannel()
         self._process = process

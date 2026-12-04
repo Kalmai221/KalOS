@@ -1,0 +1,9 @@
+{
+    "KPackageStructure": "KWin/Decoration",
+    "KPlugin": {
+        "Id": "org.kalos.decoration",
+        "Name": "KalOS",
+        "License": "GPL-2.0-or-later",
+        "Version": "1.0"
+    }
+}

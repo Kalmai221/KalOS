@@ -1,0 +1,23 @@
+# The CLI ISO: the text-mode installer on the first console.
+[Unit]
+Description=KalOS installer (text mode)
+ConditionPathExists=/etc/kalos-installer-only
+After=systemd-user-sessions.service NetworkManager.service getty@tty1.service
+Conflicts=getty@tty1.service
+
+[Service]
+User=root
+WorkingDirectory=/usr/lib/kalos/install
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+Environment=HOME=/root TERM=linux
+ExecStart=/usr/bin/python -u /usr/lib/kalos/install/cli.py
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

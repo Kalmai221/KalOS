@@ -8,7 +8,7 @@ NoiseStrength=2
 
 [org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
-theme=__aurorae__svg__KalOS
+theme=org.kalos.decoration
 ButtonsOnLeft=M
 ButtonsOnRight=IAX
 BorderSize=None

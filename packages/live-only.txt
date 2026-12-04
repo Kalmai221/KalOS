@@ -1,0 +1,12 @@
+# Stock releng packages that only an ISO needs: left out of what the installer ISO downloads.
+mkinitcpio-archiso
+mkinitcpio-nfs-utils
+livecd-sounds
+memtest86+
+memtest86+-efi
+edk2-shell
+refind
+syslinux
+nbd
+darkhttpd
+grml-zsh-config

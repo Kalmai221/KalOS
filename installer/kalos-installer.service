@@ -1,0 +1,27 @@
+# The installer and offline ISOs: the installer on the whole screen, instead of a desktop.
+[Unit]
+Description=KalOS installer
+ConditionPathExists=/etc/kalos-installer-only
+After=systemd-user-sessions.service NetworkManager.service getty@tty1.service
+Conflicts=getty@tty1.service
+
+[Service]
+User=root
+PAMName=login
+TTYPath=/dev/tty1
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+# drawn in software on every computer: graphics drivers (and VMs without 3D) cannot then stop the installer
+Environment=XDG_RUNTIME_DIR=/run/kalos-installer HOME=/root WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1
+Environment=QT_QUICK_BACKEND=software
+Environment=QT_QPA_PLATFORM=wayland QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+RuntimeDirectory=kalos-installer
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/cage -s -- /usr/bin/python /usr/lib/kalos/install/gui.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../common"
 
 ApplicationWindow {
     id: win
@@ -522,6 +523,10 @@ ApplicationWindow {
                         onPicked: v => sys.set("animation", v)
                     }
                 }
+                Setting {
+                    title: "Title bar animation"; about: "The coloured line on the window in use flows"
+                    Toggle { on: win.d.titleGradient === true; onFlipped: v => sys.set("titleGradient", v) }
+                }
             }
             Heading { text: "NIGHT LIGHT" }
             Card {
@@ -948,20 +953,14 @@ ApplicationWindow {
                         spacing: 6
                         RowLayout {
                             Label2 { text: upd.stage; color: win.muted; Layout.fillWidth: true; elide: Text.ElideRight }
-                            Label2 { text: upd.percent + "%"; font.weight: Font.DemiBold }
+                            Label2 { text: Math.round(updateBar.shown) + "%"; font.weight: Font.DemiBold }
                         }
-                        Rectangle {
+                        SmoothBar {
+                            id: updateBar
                             Layout.fillWidth: true
                             implicitHeight: 8
-                            radius: 4
-                            color: "#2effffff"
-                            Rectangle {
-                                height: parent.height
-                                radius: 4
-                                width: parent.width * upd.percent / 100
-                                color: win.accent
-                                Behavior on width { NumberAnimation { duration: 200 } }
-                            }
+                            value: upd.percent
+                            active: upd.busy
                         }
                     }
                 }

@@ -1,7 +1,9 @@
 """The KalOS installer engine, run by the graphical installer (gui.py).
 
-It copies the live system (the untouched image the computer booted from) to a disk, takes out
-everything that only belongs on a live system, creates your account and makes the disk bootable.
+It puts KalOS on a disk, creates your account and makes the disk bootable. The live and offline
+ISOs carry the whole system and copy it (then take out what only belongs on a live system). The
+installer ISO carries only this installer: it downloads Arch from the pinned snapshot and KalOS's
+own packages from the GitHub release of the version the ISO was built as.
 It ERASES THE WHOLE DISK it is given.
 
 usage: engine.py disks                 list the disks and whether each can be used (JSON)
@@ -23,6 +25,11 @@ import catalog  # noqa: E402
 
 SOURCE = Path(os.environ.get("KALOS_INSTALL_SOURCE", "/run/archiso/airootfs"))
 LIVE_MEDIUM = Path("/run/archiso/bootmnt")
+# Only on the installer ISO: what to download. Its presence is what makes this a download install.
+PACKAGE_LIST = Path("/usr/share/kalos/install-packages.list")
+INSTALLER_ONLY = Path("/etc/kalos-installer-only")   # installer and offline ISOs: no desktop to try
+LOCAL_REPO = Path("/usr/share/kalos/repo")           # test builds carry KalOS instead of downloading it
+RELEASES = "https://github.com/Kalmai221/KalOS/releases/download"
 TARGET = Path("/mnt/kalos-target")
 LOG = Path("/var/log/kalos-install.log")
 # Only for testing on a disk image: allows loop devices and a computer that is not a live system.
@@ -42,6 +49,22 @@ DEFAULTS = {"disk": "", "filesystem": "ext4", "hostname": "kalos", "username": "
 
 class InstallError(Exception):
     pass
+
+
+def downloading():
+    return PACKAGE_LIST.is_file()
+
+
+def version():
+    """The KalOS version of this ISO."""
+    try:
+        return json.loads(Path("/usr/share/kalos/release.json").read_text())["version"]
+    except (OSError, ValueError, KeyError):
+        return ""
+
+
+def kalos_server():
+    return f"file://{LOCAL_REPO}" if LOCAL_REPO.is_dir() else f"{RELEASES}/v{version()}"
 
 
 # ---------------------------------------------------------------- questions both installers ask
@@ -143,7 +166,12 @@ def checks(choices):
             human(memory) + ("" if memory >= 3.5e9 else ": installing will be slow, and some AUR apps may fail to build"))
     except (OSError, AttributeError):
         pass
-    if catalog.downloads(apps):
+    if downloading():
+        if online():
+            add("ok", "Internet", "Connected: KalOS will be downloaded (about 2 GB)")
+        else:
+            add("warning", "No internet connection", "This ISO downloads KalOS, so it cannot install without one.")
+    elif catalog.downloads(apps):
         if online():
             add("ok", "Internet", "Connected, for the apps to download")
         else:
@@ -186,6 +214,8 @@ def problems(choices):
     """What is wrong with the choices, as sentences. Empty when they can be installed."""
     wrong = []
     disk = next((d for d in disks() if d["path"] == choices.get("disk")), None)
+    if downloading() and not version():
+        wrong.append("This installer does not say which KalOS version it is.")
     if not disk:
         wrong.append("Choose a disk to install to.")
     elif disk["problem"]:
@@ -353,6 +383,70 @@ class Installer:
             if process.wait():
                 raise InstallError("Copying the system failed.")
 
+    def fetch(self):
+        """The installer ISO: build the system from downloaded packages."""
+        self.say(10, "Downloading KalOS")
+        packages = [line for line in PACKAGE_LIST.read_text().split() if line]
+        conf = Path("/run/kalos-pacman.conf")
+        text = ("[options]\nArchitecture = auto\nSigLevel = Required DatabaseOptional\n"
+                "LocalFileSigLevel = Optional\nParallelDownloads = 3\n"
+                "[core]\nInclude = /etc/pacman.d/mirrorlist\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n"
+                f"[kalos]\nSigLevel = Optional TrustAll\nServer = {kalos_server()}\n")
+        if not self.dry:
+            conf.write_text(text)
+        # Arch first, then KalOS's own files, which may replace files that Arch's packages put there
+        self.pacstrap(["-C", str(conf), "-K", str(TARGET), *packages], 10, 72)
+        self.say(73, "Adding KalOS")
+        self.pacstrap(["-C", str(conf), str(TARGET), "kalos-system", "yay-bin", "--overwrite=*"], 73, 75)
+
+        # what build.sh does to the images that are copied
+        for name in ("etc/os-release", "etc/pacman.d/mirrorlist"):
+            self.write(name, Path("/", name).read_text() if not self.dry else "")
+        self.run("systemctl", f"--root={TARGET}", "enable", "sddm.service", "NetworkManager.service",
+                 "bluetooth.service", "cups.socket", "systemd-timesyncd.service")
+        # for virtual machines; each only starts inside its own kind
+        self.run("systemctl", f"--root={TARGET}", "enable", "vboxservice.service", "vmtoolsd.service", check=False)
+        self.remove("var/cache/pacman/pkg/*")
+
+    def pacstrap(self, arguments, start, end, tries=4):
+        """pacstrap with progress. The archive can stall, and what already arrived is kept."""
+        command = ["pacstrap", *arguments]
+        self.note("$ " + " ".join(command))
+        if self.dry:
+            print("   would run:", " ".join(command[:6]), "...", flush=True)
+            return
+        last = ""
+        for attempt in range(tries):
+            process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                       errors="replace", env=dict(os.environ, LC_ALL="C.UTF-8"))
+            total = fetched = installed = 0
+            shown = start
+            for line in process.stdout:
+                self.note(line.rstrip())
+                found = re.match(r"Packages \((\d+)\)", line)
+                if found:
+                    total = int(found.group(1))
+                elif line.rstrip().endswith("downloading..."):
+                    fetched += 1
+                elif re.match(r"(installing|reinstalling|upgrading) \S+\.\.\.", line):
+                    installed += 1
+                else:
+                    if line.startswith("error:"):
+                        last = line.strip()
+                    continue
+                if total:  # downloading is the larger part of the time
+                    done = 0.65 * min(1, installed / total if installed else fetched / total) if not installed \
+                        else 0.65 + 0.35 * min(1, installed / total)
+                    percent = start + int((end - start) * done)
+                    if percent > shown:
+                        shown = percent
+                        what = "Installing KalOS" if installed else "Downloading KalOS"
+                        print(f"@@{percent} {what} ({installed or fetched} of {total})", flush=True)
+            if not process.wait():
+                return
+            self.note(f"pacstrap attempt {attempt + 1} failed")
+        raise InstallError(f"Downloading failed: {last or 'check the internet connection'}")
+
     def clean(self):
         """Take out what only belongs on a live system (or would be a hole on an installed one)."""
         self.say(76, "Removing live-system settings")
@@ -369,7 +463,10 @@ class Installer:
             f"{system}/*/pacman-init.service", f"{system}/etc-pacman.d-gnupg.mount", f"{system}/cloud-init.target.wants",
             f"{system}/*/systemd-time-wait-sync.service", "etc/systemd/journald.conf.d/volatile-storage.conf",
             "etc/systemd/logind.conf.d/do-not-suspend.conf",
-            # the installer itself
+            # the installer itself, and what makes an ISO start it instead of the desktop
+            "etc/kalos-installer-only", "usr/lib/systemd/system/kalos-installer.service",
+            f"{system}/sddm.service.d/installer.conf",
+            f"{system}/multi-user.target.wants/kalos-installer.service", "usr/share/kalos/repo",
             "etc/skel/Desktop/org.kalos.install.desktop", "etc/skel/.config/autostart/org.kalos.welcome.desktop",
             "usr/share/applications/org.kalos.install.desktop", "usr/lib/kalos/install",
         )
@@ -413,10 +510,11 @@ class Installer:
 
     def boot_setup(self):
         self.say(84, "Preparing the kernel")
-        kernels = sorted(SOURCE.glob("usr/lib/modules/*/vmlinuz"))
+        source = TARGET if downloading() else SOURCE
+        kernels = sorted(source.glob("usr/lib/modules/*/vmlinuz"))
         if not self.dry and not kernels:
             raise InstallError("No kernel found in the system image.")
-        kernel = kernels[-1].relative_to(SOURCE) if kernels else Path("usr/lib/modules/VERSION/vmlinuz")
+        kernel = kernels[-1].relative_to(source) if kernels else Path("usr/lib/modules/VERSION/vmlinuz")
         self.run("cp", str(TARGET / kernel), str(TARGET / "boot/vmlinuz-linux"))
         self.write("etc/mkinitcpio.d/linux.preset",
                    'ALL_kver="/boot/vmlinuz-linux"\nPRESETS=(\'default\' \'fallback\')\n'
@@ -427,6 +525,8 @@ class Installer:
         self.chroot("pacman-key", "--init")
         self.chroot("pacman-key", "--populate", "archlinux")
         self.chroot("pacman", "-Rn", "--noconfirm", "mkinitcpio-archiso", check=False)
+        if not downloading():  # the offline ISO carried it for the installer only
+            self.chroot("pacman", "-Rns", "--noconfirm", "cage", check=False)
 
     def warn(self, message):
         print(f"!! {message}", flush=True)
@@ -550,7 +650,10 @@ class Installer:
             self.partition()
             self.format()
             self.mount()
-            self.copy()
+            if downloading():
+                self.fetch()
+            else:
+                self.copy()
             self.clean()
             self.configure()
             self.account()

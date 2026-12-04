@@ -3,6 +3,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../common"
 
 ApplicationWindow {
     id: win
@@ -11,6 +12,7 @@ ApplicationWindow {
     minimumWidth: 700
     minimumHeight: 540
     visible: true
+    visibility: install.installerOnly ? Window.FullScreen : Window.AutomaticVisibility
     title: "Install KalOS"
     color: "#15161f"
     font.family: "Inter"
@@ -30,7 +32,7 @@ ApplicationWindow {
     property int seconds: 0
     // what the engine is doing, by how far along it is
     readonly property var stages: [
-        {from: 0, name: "Preparing the disk"}, {from: 10, name: "Copying KalOS"}, {from: 76, name: "Writing your settings"},
+        {from: 0, name: "Preparing the disk"}, {from: 10, name: install.downloads ? "Downloading KalOS" : "Copying KalOS"}, {from: 76, name: "Writing your settings"},
         {from: 82, name: "Creating your account"}, {from: 84, name: "Preparing the system to start"},
         {from: 93, name: "Adding your apps"}, {from: 96, name: "Making the disk bootable"}]
     function clock(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") }
@@ -89,6 +91,16 @@ ApplicationWindow {
         eraseAccepted = false
         if (step === 4) install.checkOnline()
         if (step === 5) install.check(c)
+    }
+
+    // no desktop to tell us: keep looking for the network until it is there
+    property string joining: ""  // the Wi-Fi network whose password is being asked for
+    property bool hidden: false  // joining a network that does not announce its name
+    property bool showNetwork: false
+    Timer {
+        interval: 5000; repeat: true; triggeredOnStart: true
+        running: win.step === 0 && install.state === ""
+        onTriggered: { if (install.installerOnly) install.scanNetworks(false); else install.checkOnline() }
     }
 
     // the window cannot be closed while a disk is being written
@@ -239,7 +251,10 @@ ApplicationWindow {
     }
 
     ColumnLayout {
-        anchors { fill: parent; margins: 28 }
+        // a column in the middle, also when it has the whole screen
+        anchors.centerIn: parent
+        width: Math.min(parent.width, 820) - 56
+        height: Math.min(parent.height, 680) - 56
         spacing: 16
 
         // ---------------- step bar
@@ -261,20 +276,22 @@ ApplicationWindow {
 
         // ---------------- welcome
         ColumnLayout {
-            visible: win.step === 0 && install.state === ""
+            visible: win.step === 0 && install.state === "" && !win.showNetwork
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 14
-            Item { Layout.fillHeight: true }
+            Item { Layout.fillHeight: true; Layout.fillWidth: true }  // keeps the column wide, so things stay centred
             Image { Layout.alignment: Qt.AlignHCenter; source: "file:///usr/share/icons/hicolor/scalable/apps/kalos.svg"; sourceSize: Qt.size(88, 88) }
             Words { Layout.alignment: Qt.AlignHCenter; text: "Welcome to KalOS"; font.pixelSize: 26; font.weight: Font.DemiBold }
             Words {
                 Layout.alignment: Qt.AlignHCenter
-                text: "You are running KalOS from the live system. Nothing on this computer has been changed."
+                text: install.installerOnly ? "KalOS " + install.version + " installer. Nothing on this computer has been changed."
+                    : "You are running KalOS from the live system. Nothing on this computer has been changed."
                 color: win.muted
             }
             Item { implicitHeight: 8 }
             RowLayout {
+                visible: !install.installerOnly
                 spacing: 14
                 Card {
                     Layout.preferredWidth: 1
@@ -289,7 +306,155 @@ ApplicationWindow {
                     onClicked: { install.rescan(); win.step = 1 }
                 }
             }
+
+            // ---- without a desktop: the network, then install
+            Words {
+                visible: install.installerOnly
+                Layout.alignment: Qt.AlignHCenter
+                color: install.online ? "#7ee0b0" : win.muted
+                text: install.online ? "✓  Connected to the internet"
+                    : install.downloads ? "Not connected. KalOS is downloaded while installing, so connect first."
+                    : "Not connected. KalOS installs without internet; extra apps need it."
+            }
+            RowLayout {
+                visible: install.installerOnly
+                Layout.alignment: Qt.AlignHCenter
+                spacing: 12
+                Action { text: "Shut down"; onClicked: install.shutDown() }
+                Action {
+                    text: "Network: Wi-Fi and Ethernet"
+                    primary: !install.online && install.downloads
+                    onClicked: { win.showNetwork = true; install.scanNetworks(true) }
+                }
+                Action {
+                    text: "Install KalOS"
+                    primary: install.online || !install.downloads
+                    enabled: install.online || !install.downloads
+                    onClicked: { install.rescan(); win.step = 1 }
+                }
+            }
             Item { Layout.fillHeight: true }
+        }
+
+        // ---------------- network (installer and offline ISOs: there is no desktop to do this)
+        ColumnLayout {
+            visible: win.showNetwork && install.state === ""
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 10
+            Words { text: "Network"; font.pixelSize: 24; font.weight: Font.DemiBold }
+            Words {
+                color: install.online ? "#7ee0b0" : win.muted
+                text: install.online ? "✓  Connected to the internet" : "Not connected to the internet"
+            }
+            Words { text: "ETHERNET"; font.pixelSize: 11; font.weight: Font.DemiBold; color: win.muted; Layout.topMargin: 6 }
+            Words { visible: install.ports.length === 0; color: win.muted; text: "No Ethernet port found." }
+            Repeater {
+                model: install.ports
+                delegate: Rectangle {
+                    id: port
+                    required property var modelData
+                    Layout.fillWidth: true
+                    implicitHeight: 48
+                    radius: 12
+                    color: "#1e2030"
+                    RowLayout {
+                        anchors { fill: parent; leftMargin: 14; rightMargin: 6 }
+                        spacing: 12
+                        Words { text: port.modelData.device; font.weight: Font.DemiBold }
+                        Words { Layout.fillWidth: true; text: port.modelData.text; color: port.modelData.connected ? "#7ee0b0" : win.muted }
+                        Action { visible: port.modelData.ready; enabled: !install.joining; text: "Connect"; onClicked: install.connectWired(port.modelData.device) }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.topMargin: 6
+                spacing: 10
+                Words { Layout.fillWidth: true; text: "WI-FI"; font.pixelSize: 11; font.weight: Font.DemiBold; color: win.muted }
+                Action { visible: install.hasWifi; text: "Hidden network…"; onClicked: { win.hidden = true; win.joining = ""; hiddenName.text = ""; wifiPassword.text = ""; hiddenName.forceActiveFocus() } }
+                Action { visible: install.hasWifi; enabled: !install.scanning; text: install.scanning ? "Searching…" : "Search again"; onClicked: install.scanNetworks(true) }
+            }
+            Words {
+                visible: !install.hasWifi || install.networks.length === 0
+                color: win.muted
+                text: !install.hasWifi ? "No Wi-Fi adapter found." : install.scanning ? "Searching for networks…" : "No networks found. Move closer to the router and search again."
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: install.hasWifi && install.networks.length > 0
+                radius: 12
+                color: "#1e2030"
+                ListView {
+                    anchors { fill: parent; margins: 6 }
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar {}
+                    model: install.networks
+                    delegate: AbstractButton {
+                        id: network
+                        required property var modelData
+                        width: ListView.view.width
+                        implicitHeight: 36
+                        Keys.onReturnPressed: clicked()
+                        onClicked: {
+                            win.hidden = false
+                            if (modelData.active) return
+                            if (modelData.secure) { win.joining = modelData.ssid; wifiPassword.text = ""; wifiPassword.forceActiveFocus() }
+                            else { win.joining = ""; install.joinWifi(modelData.ssid, "", false) }
+                        }
+                        background: Rectangle {
+                            radius: 9
+                            color: win.joining === network.modelData.ssid ? Qt.alpha(win.accent, 0.3) : network.hovered ? "#14ffffff" : "transparent"
+                            border.width: network.visualFocus ? 2 : 0
+                            border.color: "white"
+                        }
+                        contentItem: RowLayout {
+                            Words { Layout.leftMargin: 10; Layout.fillWidth: true; text: network.modelData.ssid; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                            Words { color: network.modelData.active ? "#7ee0b0" : win.muted; font.pixelSize: 11; text: network.modelData.active ? "Connected" : network.modelData.secure ? "Password" : "Open" }
+                            Words { Layout.rightMargin: 10; Layout.preferredWidth: 38; color: win.muted; font.pixelSize: 11; text: network.modelData.signal + "%" }
+                        }
+                    }
+                }
+            }
+            Item { Layout.fillHeight: true; visible: !install.hasWifi || install.networks.length === 0 }
+            RowLayout {
+                visible: win.hidden || win.joining !== ""
+                Layout.fillWidth: true
+                spacing: 10
+                TextField {
+                    id: hiddenName
+                    visible: win.hidden
+                    Layout.fillWidth: true
+                    implicitHeight: 38
+                    leftPadding: 12
+                    color: win.ink
+                    placeholderText: "Network name"
+                    placeholderTextColor: "#6b7086"
+                    background: Rectangle { radius: 11; color: "#12ffffff"; border.color: hiddenName.activeFocus ? win.accent : "transparent" }
+                }
+                TextField {
+                    id: wifiPassword
+                    Layout.fillWidth: true
+                    implicitHeight: 38
+                    leftPadding: 12
+                    color: win.ink
+                    echoMode: TextInput.Password
+                    placeholderText: win.hidden ? "Password (empty if open)" : "Password for " + win.joining
+                    placeholderTextColor: "#6b7086"
+                    onAccepted: connectButton.clicked()
+                    background: Rectangle { radius: 11; color: "#12ffffff"; border.color: wifiPassword.activeFocus ? win.accent : "transparent" }
+                }
+                Action {
+                    id: connectButton
+                    text: "Connect"
+                    primary: true
+                    enabled: !install.joining && (win.hidden ? hiddenName.text !== "" : wifiPassword.text.length >= 8)
+                    onClicked: if (enabled) install.joinWifi(win.hidden ? hiddenName.text : win.joining, wifiPassword.text, win.hidden)
+                }
+            }
+            Words { visible: install.wifiMessage !== ""; color: install.joining ? win.muted : win.danger; text: install.wifiMessage }
+            Action { text: "Back"; onClicked: { win.showNetwork = false; win.joining = ""; win.hidden = false } }
         }
 
         // ---------------- disk
@@ -618,25 +783,16 @@ ApplicationWindow {
             Words { text: "Installing KalOS"; font.pixelSize: 24; font.weight: Font.DemiBold }
             RowLayout {
                 Words { text: install.status; color: win.muted; Layout.fillWidth: true }
-                Words { text: install.percent + "%"; font.pixelSize: 28; font.weight: Font.DemiBold; color: win.accent }
+                Words { text: Math.round(installBar.shown) + "%"; font.pixelSize: 28; font.weight: Font.DemiBold; color: win.accent }
             }
-            Rectangle {
+            SmoothBar {
+                id: installBar
                 Layout.fillWidth: true
                 implicitHeight: 12
-                radius: 6
-                color: "#22ffffff"
-                Accessible.role: Accessible.ProgressBar
-                Rectangle {
-                    height: parent.height
-                    radius: 6
-                    width: Math.max(height, parent.width * install.percent / 100)
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: "#7c6cff" }
-                        GradientStop { position: 1; color: "#4f8ef7" }
-                    }
-                    Behavior on width { NumberAnimation { duration: 250 } }
-                }
+                value: install.percent
+                active: win.busy
+                from: "#7c6cff"
+                to: "#4f8ef7"
             }
             Column {
                 Layout.topMargin: 8

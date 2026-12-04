@@ -2,10 +2,13 @@ name: Publish update
 
 # Offers an update to installed systems, only when VERSION in config.env changes on main.
 # Other edits to config.env, and versions that already have a release, publish nothing.
+# The ISOs of that version are then built and attached to the same release.
+# "Run workflow" builds the ISOs again for the current version's release (or publishes it if missing).
 on:
   push:
     branches: [main]
     paths: [config.env]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -17,6 +20,9 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -59,3 +65,50 @@ jobs:
           gh release create "$TAG" $(ls out/update/*.pkg.tar.zst | grep -v -- -debug-) \
             out/update/kalos.db out/update/kalos.files out/update/release.json \
             --target "$GITHUB_SHA" --title "KalOS ${TAG#v}" --notes-file RELEASE_NOTES.md --latest
+
+  # Jobs of their own, so installed systems get the update without waiting for the ISOs.
+  # The installer ISOs download KalOS from the release made above.
+  iso:
+    needs: release
+    if: needs.release.outputs.publish == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [installer, installer-cli, offline, live]  # see scripts/build.sh
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.tag }}  # exactly what was released
+
+      - name: Build ISO
+        id: build
+        run: |
+          # releases from before the variants existed can only make the live ISO
+          if [[ $VARIANT != live ]] && ! grep -q VARIANT scripts/build.sh; then
+            echo "$TAG has no $VARIANT ISO."
+            exit 0
+          fi
+          docker run --rm --privileged -v "$PWD":/src -w /src -e VARIANT archlinux:latest bash scripts/build.sh
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - name: Attach the ISO to the release
+        if: steps.build.outputs.built == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          suffix="-$VARIANT"
+          [[ $VARIANT == live ]] && suffix=
+          iso="out/kalos$suffix-${TAG#v}-x86_64.iso"
+          sudo mv out/*.iso "$iso"
+          size=$(stat -c %s "$iso")
+          if (( size >= 2147483648 )); then
+            echo "::error::The ISO is $size bytes; GitHub takes release files under 2 GiB only."
+            exit 1
+          fi
+          (cd out && sha256sum "$(basename "$iso")") > "$RUNNER_TEMP/$(basename "$iso").sha256"
+          gh release upload "$TAG" "$iso" "$RUNNER_TEMP/$(basename "$iso").sha256" --clobber

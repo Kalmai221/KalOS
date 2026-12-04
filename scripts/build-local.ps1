@@ -3,7 +3,8 @@
 # The ISO goes to %USERPROFILE%\kalos-out (outside OneDrive, so it isn't synced), with the time in its
 # name: it is built in a side folder, so an ISO a running VM booted from is never overwritten.
 # Quick by default (bigger ISO). For a small, release-style ISO:  scripts\build-local.ps1 -Release
-param([switch]$Release)
+# Other ISOs:  -Variant installer or installer-cli (download while installing)  or  -Variant offline.  See scripts/build.sh.
+param([switch]$Release, [ValidateSet('live', 'offline', 'installer', 'installer-cli')][string]$Variant = 'live')
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path $PSScriptRoot -Parent
@@ -30,7 +31,7 @@ wsl.exe -d archlinux -u root -- bash -c 'pacman-key --list-keys 2>/dev/null | gr
 if ($LASTEXITCODE -ne 0) { throw 'could not set up pacman keys' }
 
 $fast = if ($Release) { 0 } else { 1 }
-wsl.exe -d archlinux -u root --cd $root -- env WORK=/var/tmp/kalos-work "OUT=$linuxOut" "FAST=$fast" bash scripts/build.sh
+wsl.exe -d archlinux -u root --cd $root -- env WORK=/var/tmp/kalos-work "OUT=$linuxOut" "FAST=$fast" "VARIANT=$Variant" EMBED_KALOS=1 bash scripts/build.sh
 if ($LASTEXITCODE -ne 0) { throw "build failed (exit $LASTEXITCODE)" }
 $built = Get-ChildItem (Join-Path $staging '*.iso') | Select-Object -First 1
 if (-not $built) { throw 'the build finished but produced no ISO' }

@@ -1,0 +1,39 @@
+# Everything on the small installer ISOs (they download the system they install). Replaces the releng list.
+# The graphical one adds installer-gui.txt.
+
+# boot and hardware
+base
+linux
+linux-firmware
+linux-firmware-marvell
+amd-ucode
+intel-ucode
+mkinitcpio
+mkinitcpio-archiso
+mkinitcpio-nfs-utils  # the stock boot image's network boot needs these two
+nbd
+syslinux
+efibootmgr
+grub
+memtest86+
+memtest86+-efi
+edk2-shell
+
+# disks
+arch-install-scripts
+btrfs-progs
+dosfstools
+e2fsprogs
+gptfdisk
+parted
+
+# network, Wi-Fi included
+networkmanager
+wpa_supplicant
+wireless-regdb
+iw
+openssh
+
+# the installer itself
+python
+nano

@@ -14,8 +14,10 @@ SVG, CONFIG = THEME / "KvArcDark#.svg", THEME / "KvArcDark#.kvconfig"
 
 # Corner borders are filled 1px rings, never strokes: Qt pads a stroked path's size, which
 # misaligns the corner piece and shows as a tinted square-and-curve in every corner.
-MENU = {"radius": 10, "fill": "#222438", "edge": "#8d80ff", "edge_opacity": 0.45}
-ITEM = {"radius": 8, "fill": "#7c6cff", "edge": None, "edge_opacity": 0}
+# Compact: a row is the text plus 5px above and below. A frame's width in the settings must equal
+# its radius here, or Qt squashes the corner pictures.
+MENU = {"radius": 8, "fill": "#1a1c28", "edge": "#ffffff", "edge_opacity": 0.14}  # the apps' surface colour
+ITEM = {"radius": 5, "fill": "#7c6cff", "edge": None, "edge_opacity": 0}
 PARTS = ("", "-topleft", "-top", "-topright", "-left", "-right", "-bottomleft", "-bottom", "-bottomright")
 
 
@@ -50,12 +52,42 @@ def pieces(name, style, x, y, opacity=1.0):
     return made
 
 
+def mark(kind, state, x, y):
+    """A 14px tick box or option dot for a menu row."""
+    checked, tristate, focused = "checked" in state, "tristate" in state, "focused" in state
+    round_ = 7 if kind == "radio" else 4
+    if checked or tristate:  # a white edge on the highlighted row, where violet would vanish
+        body = f'<rect width="14" height="14" rx="{round_}" fill="{"#ffffff" if focused else "#7c6cff"}"/>'
+        ink = "#5f50d6" if focused else "#ffffff"
+        if tristate:
+            body += f'<rect x="3.5" y="6" width="7" height="2" rx="1" fill="{ink}"/>'
+        elif kind == "radio":
+            body += f'<circle cx="7" cy="7" r="2.8" fill="{ink}"/>'
+        else:
+            body += f'<path d="M3 7.4L4.4 6L6 7.6L9.6 4L11 5.4L6 10.4Z" fill="{ink}"/>'
+    else:  # empty: a thin ring, filled rather than stroked
+        inner = max(round_ - 1.5, 1)
+        body = (f'<path fill-rule="evenodd" fill="#ffffff" fill-opacity="{0.8 if focused else 0.32}" '
+                f'd="M{round_} 0H{14 - round_}A{round_} {round_} 0 0 1 14 {round_}V{14 - round_}A{round_} {round_} 0 0 1 {14 - round_} 14H{round_}'
+                f'A{round_} {round_} 0 0 1 0 {14 - round_}V{round_}A{round_} {round_} 0 0 1 {round_} 0Z'
+                f'M{1.5 + inner} 1.5A{inner} {inner} 0 0 0 1.5 {1.5 + inner}V{12.5 - inner}A{inner} {inner} 0 0 0 {1.5 + inner} 12.5H{12.5 - inner}'
+                f'A{inner} {inner} 0 0 0 12.5 {12.5 - inner}V{1.5 + inner}A{inner} {inner} 0 0 0 {12.5 - inner} 1.5Z"/>')
+    name = f"menu-{kind}-{state}"
+    return name, (f'<g xmlns="http://www.w3.org/2000/svg" id="{name}" transform="translate({x} {y})">'
+                  f'<rect width="14" height="14" fill="none"/>{body}</g>')
+
+
 def main():
     document = minidom.parse(str(SVG))
     new = {}
     new.update(pieces("menu-normal", MENU, 2000, 0, 0.98))
     for number, (state, opacity) in enumerate((("focused", 0.92), ("pressed", 1.0), ("toggled", 0.92))):
         new.update(pieces(f"menuitem-{state}", ITEM, 2000, 60 + 40 * number, opacity))
+    states = ("normal", "focused", "checked-normal", "checked-focused", "tristate-normal", "tristate-focused")
+    for row, kind in enumerate(("checkbox", "radio")):
+        for number, state in enumerate(states):
+            name, markup = mark(kind, state, 2000 + 20 * number, 200 + 20 * row)
+            new[name] = markup
     # out with the old pieces, and with the square shadow frame that would hide the round corners
     for element in list(document.getElementsByTagName("*")):
         ident = element.getAttribute("id")
@@ -81,14 +113,14 @@ def main():
             block += "\n" + line
         text = text[:start] + block + "\n" + text[end:]
 
-    for key, value in (("menu_shadow_depth", 0), ("reduce_menu_opacity", 0), ("menu_separator_height", 9), ("popup_blurring", "false"),
+    for key, value in (("menu_shadow_depth", 0), ("reduce_menu_opacity", 0), ("menu_separator_height", 5), ("popup_blurring", "false"),
                        ("submenu_overlap", 0)):
         put("%General", key, value)
     for side in ("top", "bottom", "left", "right"):
-        put("Menu", f"frame.{side}", 10)
-        put("MenuItem", f"frame.{side}", 7)
-    for key, value in (("text.margin.top", 1), ("text.margin.bottom", 1), ("text.margin.left", 10),
-                       ("text.margin.right", 10), ("text.normal.color", "#eef0f8"), ("text.focus.color", "white")):
+        put("Menu", f"frame.{side}", MENU["radius"])
+        put("MenuItem", f"frame.{side}", ITEM["radius"])
+    for key, value in (("text.margin.top", 0), ("text.margin.bottom", 0), ("text.margin.left", 3),
+                       ("text.margin.right", 3), ("min_height", 0), ("min_width", 0), ("text.iconspacing", 8), ("text.normal.color", "#eef0f8"), ("text.focus.color", "white")):
         put("MenuItem", key, value)
     CONFIG.write_text(text, encoding="utf-8", newline="\n")
     print("menus written")

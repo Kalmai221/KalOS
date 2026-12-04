@@ -220,7 +220,9 @@ def sound_themes():
 
 
 def decorations():
-    return [("Breeze", "breeze")] + [(n, f"__aurorae__svg__{n}") for n in installed("aurorae/themes")]
+    drawn = [(n, f"__aurorae__svg__{n}") for n in installed("aurorae/themes")
+             if any(list((base / "aurorae/themes" / n).glob("decoration.svg*")) for base in SHARE)]
+    return [("KalOS", "org.kalos.decoration"), ("Breeze", "breeze")] + drawn
 
 
 def theme_name(theme):
@@ -266,7 +268,8 @@ def set_look(key, value):
         run("plasma-apply-desktoptheme", value)
     elif key == "look.decoration" and value in [v for _, v in decorations()]:
         breeze = value == "breeze"
-        kwrite("kwinrc", "org.kde.kdecoration2", "library", "org.kde.breeze" if breeze else "org.kde.kwin.aurorae.v2")
+        engine = "org.kde.kwin.aurorae.v2" if value.startswith("__aurorae__svg__") else "org.kde.kwin.aurorae"
+        kwrite("kwinrc", "org.kde.kdecoration2", "library", "org.kde.breeze" if breeze else engine)
         kwrite("kwinrc", "org.kde.kdecoration2", "theme", "Breeze" if breeze else value)
         kwin_reload()
     elif key == "look.splash" and value in splash_themes():
